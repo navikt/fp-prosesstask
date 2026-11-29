@@ -31,7 +31,6 @@ import no.nav.vedtak.felles.prosesstask.api.ProsessTaskMidlertidigException;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskStatus;
 import no.nav.vedtak.felles.prosesstask.impl.cron.CronExpression;
 import no.nav.vedtak.felles.prosesstask.impl.util.OtelUtil;
-import no.nav.vedtak.felles.prosesstask.spi.ProsessTaskRetryPolicy;
 
 /**
  * Kjører en task. Flere JVM'er kan kjøre tasks i parallell
@@ -47,6 +46,7 @@ import no.nav.vedtak.felles.prosesstask.spi.ProsessTaskRetryPolicy;
 @Transactional
 public class RunTask {
     private static final Logger LOG = LoggerFactory.getLogger(RunTask.class);
+    private static final String JVM_UNIQUE_PROCESS_NAME = ManagementFactory.getRuntimeMXBean().getName();
 
     private final TaskManagerRepositoryImpl taskManagerRepository;
 
@@ -283,7 +283,7 @@ public class RunTask {
 
     }
 
-    static synchronized String getJvmUniqueProcessName() {
-        return ManagementFactory.getRuntimeMXBean().getName();
+    static String getJvmUniqueProcessName() {
+        return JVM_UNIQUE_PROCESS_NAME;
     }
 }

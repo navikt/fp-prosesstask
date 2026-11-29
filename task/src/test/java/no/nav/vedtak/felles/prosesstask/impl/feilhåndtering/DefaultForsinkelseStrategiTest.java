@@ -26,35 +26,35 @@ class DefaultForsinkelseStrategiTest {
     @Test
     void forsøk_0_gir_0s() {
         var retryPolicy = handler.retryPolicy();
-        assertThat(retryPolicy.retryTask(0, null)).isTrue();
+        assertThat(retryPolicy.retryTask(0)).isTrue();
         assertThat(retryPolicy.secondsToNextRun(0)).isZero();
     }
 
     @Test
     void forsøk_1_gir_30s() {
         var retryPolicy = handler.retryPolicy();
-        assertThat(retryPolicy.retryTask(1, null)).isTrue();
+        assertThat(retryPolicy.retryTask(1)).isTrue();
         assertThat(retryPolicy.secondsToNextRun(1)).isEqualTo(30);
     }
 
     @Test
     void forsøk_2_gir_60s() {
         var retryPolicy = handler.retryPolicy();
-        assertThat(retryPolicy.retryTask(2, null)).isTrue();
+        assertThat(retryPolicy.retryTask(2)).isTrue();
         assertThat(retryPolicy.secondsToNextRun(2)).isEqualTo(60);
     }
 
     @Test
     void forsøk_3_gir_120s() {
         var retryPolicy = handler.retryPolicy();
-        assertThat(retryPolicy.retryTask(3, null)).isTrue();
+        assertThat(retryPolicy.retryTask(3)).isTrue();
         assertThat(retryPolicy.secondsToNextRun(3)).isEqualTo(120);
     }
 
     @Test
     void forsøk_4_gir_no_retry() {
         var retryPolicy = handler.retryPolicy();
-        assertThat(retryPolicy.retryTask(4, null)).isFalse();
+        assertThat(retryPolicy.retryTask(4)).isFalse();
     }
 
     @ProsessTask(value = "local.dummy.task", maxFailedRuns = 4, firstDelay = 30, thenDelay = 60)

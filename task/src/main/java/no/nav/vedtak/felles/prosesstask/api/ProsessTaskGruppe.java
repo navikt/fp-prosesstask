@@ -8,8 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import org.slf4j.MDC;
-
 public class ProsessTaskGruppe {
 
     private int sekvensNr;
@@ -85,7 +83,7 @@ public class ProsessTaskGruppe {
 
     // For bruk der FagsakProsessTask ikke er aktuell
     public void setBehandlingUuid(UUID behandlingUuid) {
-        this.getTasks().forEach(e -> e.task().setBehandlingUUid(behandlingUuid));
+        this.getTasks().forEach(e -> e.task().setBehandlingUuid(behandlingUuid));
     }
 
     public void setSaksnummer(String saksnummer) {
@@ -106,11 +104,6 @@ public class ProsessTaskGruppe {
             // skriv til tidligere lagt til (overskriver evt. tidligere verdier.)
             pt.task.setProperty(key, value);
         }
-    }
-
-    @Deprecated(forRemoval = true) // Default oppførsel
-    public void setCallIdFraEksisterende() {
-        setCallId(MDC.get(CallId.CALL_ID));
     }
 
 }

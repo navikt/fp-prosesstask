@@ -7,13 +7,12 @@ import java.util.Properties;
 
 public interface ProsessTaskTjeneste {
 
-    /** Validerer at det finnes implementasjon, at properties er satt, lagrer tasksgruppe og returner gruppe id. */
-    String lagreValidert(ProsessTaskGruppe tasks);
+    /** Lagrer gruppe (lages gruppe for enkeltTask) og returnerer gruppe-id. */
     String lagre(ProsessTaskGruppe tasks); // Skipper validering - OK hvis opprettet fra classe
-
-    /** Validerer at det finnes implementasjon, påkrevde properties er satt, lagrer task og returner gruppe id . */
-    String lagreValidert(ProsessTaskData enkeltTask);
     String lagre(ProsessTaskData enkeltTask); // Skipper validering - OK hvis opprettet fra classe
+
+    /** Validerer at tasktypen har en implementasjon, eller kastes en VLException. */
+    void valider(TaskType taskType);
 
     /*
      * Oppslag på taskId, gruppe, status, eller property-tekst

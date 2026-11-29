@@ -1,6 +1,7 @@
 package no.nav.vedtak.felles.prosesstask.impl;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import org.slf4j.MDC;
@@ -66,7 +67,7 @@ class TaskManagerRunnableTask implements Runnable {
         Runnable errorCallback;
         var mdcCopy = MDC.getCopyOfContextMap();
         errorCallback = () -> {
-            MDC.setContextMap(mdcCopy); // later som vi fortsetter med samme MDC nøkler, men nå i ny tråd
+            Optional.ofNullable(mdcCopy).ifPresent(MDC::setContextMap); // later som vi fortsetter med samme MDC nøkler, men nå i ny tråd
             final var errorTask = fatalErrorTasks.get();
             try {
                 initLogContext(callId, taskInfo.getTaskType(), taskInfo.getId());

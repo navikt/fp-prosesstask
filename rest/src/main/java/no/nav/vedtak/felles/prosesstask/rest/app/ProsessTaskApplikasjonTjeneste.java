@@ -68,7 +68,7 @@ public class ProsessTaskApplikasjonTjeneste {
     public ProsessTaskRestartResultatDto flaggProsessTaskForRestart(Long prosessTaskId, ProsessTaskStatus status) {
         prosessTaskTjeneste.flaggProsessTaskForRestart(prosessTaskId, status);
 
-        return new ProsessTaskRestartResultatDto(prosessTaskId, ProsessTaskStatus.KLAR.name(), LocalDateTime.now());
+        return new ProsessTaskRestartResultatDto(prosessTaskId, ProsessTaskStatus.KLAR, LocalDateTime.now());
     }
 
     public ProsessTaskRetryAllResultatDto flaggAlleFeileteProsessTasksForRestart() {
@@ -77,11 +77,13 @@ public class ProsessTaskApplikasjonTjeneste {
 
     public ProsessTaskDataDto opprettTask(ProsessTaskOpprettInputDto inputDto) {
         var sanitizedTaskType = inputDto.taskType().replace("\n", "").replace("\r", "").trim();
-        var taskData = ProsessTaskData.forTaskType(new TaskType(sanitizedTaskType));
+        var taskType = new TaskType(sanitizedTaskType);
+        prosessTaskTjeneste.valider(taskType);
+        var taskData = ProsessTaskData.forTaskType(taskType);
         var properties = new Properties();
         properties.putAll(inputDto.taskParametre());
         taskData.setProperties(properties);
-        prosessTaskTjeneste.lagreValidert(taskData);
+        prosessTaskTjeneste.lagre(taskData);
 
         return ProsessTaskDataKonverter.tilProsessTaskDataDto(taskData);
     }

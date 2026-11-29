@@ -1,18 +1,13 @@
 package no.nav.vedtak.felles.prosesstask.api;
 
-import java.io.IOException;
-import java.io.StringWriter;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
-import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 import org.slf4j.MDC;
-
-import no.nav.vedtak.exception.TekniskException;
 
 /**
  * Task info describing the task to run, including error handling.
@@ -56,16 +51,6 @@ public class ProsessTaskData implements ProsessTaskInfo {
 
     public static ProsessTaskData forTaskType(TaskType taskType) {
         return new ProsessTaskData(taskType);
-    }
-
-    public void validerProperties(Set<String> requiredProperties) {
-        var validert = requiredProperties.stream().allMatch(p -> getPropertyValue(p) != null);
-        if (!validert) {
-            var mangler = requiredProperties.stream()
-                    .filter(p -> getPropertyValue(p) == null)
-                    .toList();
-            throw new TekniskException(MANGLER_PROPS, "Mangler properties " + mangler);
-        }
     }
 
     @Override
@@ -267,7 +252,13 @@ public class ProsessTaskData implements ProsessTaskInfo {
     }
 
     protected void setBehandlingId(String id) {
+        Objects.requireNonNull(id, CommonTaskProperties.BEHANDLING_ID);
         setProperty(CommonTaskProperties.BEHANDLING_ID, id);
+    }
+
+    protected void setBehandlingId(Long behandlingId) {
+        Objects.requireNonNull(behandlingId, CommonTaskProperties.BEHANDLING_ID);
+        setProperty(CommonTaskProperties.BEHANDLING_ID, behandlingId.toString());
     }
 
     @Override
@@ -275,8 +266,9 @@ public class ProsessTaskData implements ProsessTaskInfo {
         return Optional.ofNullable(getPropertyValue(CommonTaskProperties.BEHANDLING_UUID)).map(UUID::fromString).orElse(null);
     }
 
-    public void setBehandlingUUid(UUID uuid) {
-        setProperty(CommonTaskProperties.BEHANDLING_UUID, uuid.toString());
+    public void setBehandlingUuid(UUID behandlingUuid) {
+        Objects.requireNonNull(behandlingUuid, CommonTaskProperties.BEHANDLING_UUID);
+        setProperty(CommonTaskProperties.BEHANDLING_UUID, behandlingUuid.toString());
     }
 
     @Override
@@ -301,26 +293,17 @@ public class ProsessTaskData implements ProsessTaskInfo {
      */
 
     public void setBehandling(String saksnummer, Long behandlingId) {
-        Objects.requireNonNull(saksnummer, CommonTaskProperties.SAKSNUMMER);
-        Objects.requireNonNull(behandlingId, CommonTaskProperties.BEHANDLING_ID);
-
         setSaksnummer(saksnummer);
-        setBehandlingId(behandlingId.toString());
+        setBehandlingId(behandlingId);
     }
 
     public void setBehandling(String saksnummer, UUID behandlingUuid, Long behandlingId) {
-        Objects.requireNonNull(saksnummer, CommonTaskProperties.SAKSNUMMER);
-        Objects.requireNonNull(behandlingId, CommonTaskProperties.BEHANDLING_ID);
-        Objects.requireNonNull(behandlingUuid, CommonTaskProperties.BEHANDLING_UUID);
-
         setSaksnummer(saksnummer);
-        setBehandlingUUid(behandlingUuid);
-        setBehandlingId(behandlingId.toString());
+        setBehandlingUuid(behandlingUuid);
+        setBehandlingId(behandlingId);
     }
 
     public void setFagsak(String saksnummer) {
-        Objects.requireNonNull(saksnummer, CommonTaskProperties.SAKSNUMMER);
-
         setSaksnummer(saksnummer);
     }
 
@@ -367,18 +350,4 @@ public class ProsessTaskData implements ProsessTaskInfo {
         return Optional.ofNullable(getPropertyValue(CallId.CALL_ID)).filter(c -> !c.isEmpty()).isPresent();
     }
 
-    @Deprecated(forRemoval = true) // Default oppførsel
-    public void setCallIdFraEksisterende() {
-        setCallId(MDC.get(CallId.CALL_ID));
-    }
-
-    String getPropertiesAsString() throws IOException {
-        if (props.isEmpty()) {
-            return null;
-        } else {
-            var sw = new StringWriter(200);
-            props.store(sw, null);
-            return sw.toString();
-        }
-    }
 }
