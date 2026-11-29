@@ -1,6 +1,5 @@
 package no.nav.vedtak.felles.prosesstask.impl;
 
-import java.lang.management.ManagementFactory;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLNonTransientConnectionException;
@@ -46,7 +45,6 @@ import no.nav.vedtak.felles.prosesstask.impl.util.OtelUtil;
 @Transactional
 public class RunTask {
     private static final Logger LOG = LoggerFactory.getLogger(RunTask.class);
-    private static final String JVM_UNIQUE_PROCESS_NAME = ManagementFactory.getRuntimeMXBean().getName();
 
     private final TaskManagerRepositoryImpl taskManagerRepository;
 
@@ -215,7 +213,7 @@ public class RunTask {
             // mark row being processed with timestamp and server process id
             var now = LocalDateTime.now();
             pte.setSisteKjøring(now);
-            pte.setSisteKjøringServer(getJvmUniqueProcessName());
+            pte.setSisteKjøringServer(TaskManagerRepositoryImpl.getJvmUniqueProcessName());
             getEntityManager().flush();
         }
 
@@ -283,7 +281,4 @@ public class RunTask {
 
     }
 
-    static String getJvmUniqueProcessName() {
-        return JVM_UNIQUE_PROCESS_NAME;
-    }
 }
