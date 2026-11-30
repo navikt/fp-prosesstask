@@ -12,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -73,7 +74,7 @@ class ProsessTaskApplikasjonTjenesteTest {
         var uuid = UUID.randomUUID();
         var parameters = Map.of(CommonTaskProperties.AKTØR_ID, "1111111111111", "behandlingUUId", uuid.toString(), "localProp",
             String.valueOf(123L));
-        when(tjenesteMock.finn(anyLong())).thenReturn(lagMedStatusPlussParameters(parameters));
+        when(tjenesteMock.finn(anyLong())).thenReturn(Optional.of(lagMedStatusPlussParameters(parameters)));
 
         var result = prosessTaskApplikasjonTjeneste.finnFeiletProsessTask(taskId);
 
@@ -90,7 +91,7 @@ class ProsessTaskApplikasjonTjenesteTest {
     @Test
     void skal_returnere_null_hvis_prosesstask_har_status_ulik_feilet() {
         final Long taskId = 10L;
-        when(tjenesteMock.finn(anyLong())).thenReturn(lagMedStatus());
+        when(tjenesteMock.finn(anyLong())).thenReturn(Optional.of(lagMedStatus()));
         var result = prosessTaskApplikasjonTjeneste.finnFeiletProsessTask(taskId).orElse(null);
 
         verify(tjenesteMock, times(1)).finn(taskId);

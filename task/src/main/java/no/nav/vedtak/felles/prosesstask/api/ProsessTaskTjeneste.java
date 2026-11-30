@@ -3,6 +3,7 @@ package no.nav.vedtak.felles.prosesstask.api;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Properties;
 
 public interface ProsessTaskTjeneste {
@@ -20,7 +21,7 @@ public interface ProsessTaskTjeneste {
      * Det er ikke tillatt å kalle finnAlle med status FERDIG
      * Søk etter en tekststreng innen tidsintervall kan ta lang tid - fortrinnsvis interaktiv bruk
      */
-    ProsessTaskData finn(Long prosessTaskId);
+    Optional<ProsessTaskData> finn(Long prosessTaskId);
 
     List<ProsessTaskData> finnUferdigForGruppe(String gruppe);
 

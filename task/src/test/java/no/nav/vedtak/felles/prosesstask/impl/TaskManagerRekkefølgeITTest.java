@@ -217,7 +217,7 @@ class TaskManagerRekkefølgeITTest extends EntityManagerAwareTest {
 
         repo.flushAndClear();
         var polledIds = polled.stream().map(ProsessTaskEntitet::getId).toList();
-        polledIds.forEach(id -> assertThat(repo.finn(id).getNesteKjøringEtter()).isAfter(now));
+        polledIds.forEach(id -> assertThat(repo.hent(id).getNesteKjøringEtter()).isAfter(now));
         var remaining = taskManagerRepo.pollNesteScrollingUpdate(5, 60, Set.of());
         assertThat(remaining).hasSize(1);
         assertThat(polledIds).doesNotContain(remaining.getFirst().getId());

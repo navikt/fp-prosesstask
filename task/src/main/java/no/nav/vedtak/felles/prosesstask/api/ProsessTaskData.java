@@ -14,7 +14,6 @@ import org.slf4j.MDC;
  */
 public class ProsessTaskData implements ProsessTaskInfo {
 
-    public static final String MANGLER_PROPS = "PT-492717";
     public static final Pattern VALID_KEY_PATTERN = Pattern.compile("[a-zA-Z0-9_\\.]+$");
 
     /*

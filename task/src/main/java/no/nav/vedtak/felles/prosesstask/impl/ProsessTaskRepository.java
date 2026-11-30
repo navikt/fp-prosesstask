@@ -114,8 +114,8 @@ public class ProsessTaskRepository {
         ProsessTaskEntitet pte;
         if (task.getId() != null) {
             trackTaskLineage("latest", task);
-            pte = entityManager.find(ProsessTaskEntitet.class, task.getId());
-
+            pte = Optional.ofNullable(entityManager.find(ProsessTaskEntitet.class, task.getId()))
+                .orElseThrow(() -> new IllegalArgumentException("Finner ikke prosesstask med id " + task.getId()));
             pte.kopierFraEksisterende(task);
             pte.setSubjectProvider(subjectProvider);
         } else {
@@ -130,19 +130,23 @@ public class ProsessTaskRepository {
         return pte.getId();
     }
 
-    public ProsessTaskData finn(Long id) {
+    public Optional<ProsessTaskData> finn(Long id) {
+        Objects.requireNonNull(id, "prosessTaskId");
         var prosessTaskEntitet = entityManager.find(ProsessTaskEntitet.class, id, CacheRetrieveMode.BYPASS, CacheStoreMode.REFRESH);
-        return prosessTaskEntitet == null ? null : tilProsessTask(prosessTaskEntitet);
+        return Optional.ofNullable(prosessTaskEntitet).map(this::tilProsessTask);
+    }
+
+    public ProsessTaskData hent(Long id) {
+        return finn(id).orElseThrow(() -> new IllegalArgumentException("Finner ikke prosesstask med id " + id));
     }
 
     public List<ProsessTaskData> finnAlle(Collection<ProsessTaskStatus> statuses) {
         if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
-        var statusNames = statuses.stream().map(ProsessTaskStatus::getDbKode).toList();
         var query = entityManager
             .createQuery("select pt from ProsessTaskEntitet pt where pt.status in(:statuses)", ProsessTaskEntitet.class)
-            .setParameter("statuses", statusNames);
+            .setParameter("statuses", statuses);
         return tilProsessTask(query.getResultList());
     }
 
@@ -153,10 +157,9 @@ public class ProsessTaskRepository {
         if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
-        var statusNames = statuses.stream().map(ProsessTaskStatus::getDbKode).toList();
         var query = entityManager
             .createQuery("select pt from ProsessTaskEntitet pt where pt.status in (:statuses) and pt.taskType = :taskType", ProsessTaskEntitet.class)
-            .setParameter("statuses", statusNames)
+            .setParameter("statuses", statuses)
             .setParameter("taskType", taskType.value());
         return tilProsessTask(query.getResultList());
     }
@@ -188,14 +191,13 @@ public class ProsessTaskRepository {
         if (gruppe == null) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
-        var ikkeFerdigStatusNames = Arrays.stream(ProsessTaskStatus.values())
+        var ikkeFerdigStatuser = Arrays.stream(ProsessTaskStatus.values())
             .filter(ProsessTaskStatus::erIkkeKjørt)
-            .map(ProsessTaskStatus::getDbKode)
             .toList();
         var query = entityManager
             .createQuery("select pt from ProsessTaskEntitet pt where pt.status in(:statuses) and pt.gruppe = :gruppe",
                 ProsessTaskEntitet.class)
-            .setParameter("statuses", ikkeFerdigStatusNames)
+            .setParameter("statuses", ikkeFerdigStatuser)
             .setParameter("gruppe", gruppe);
         return tilProsessTask(query.getResultList());
     }
@@ -237,10 +239,7 @@ public class ProsessTaskRepository {
                 .setParameter("naa", LocalDateTime.now())
                 .setParameter("status", ProsessTaskStatus.KLAR.getDbKode())
                 .setParameter("feilet", ProsessTaskStatus.FEILET.getDbKode());
-        var updatedRows = query.executeUpdate();
-        entityManager.flush();
-
-        return updatedRows;
+        return query.executeUpdate();
     }
 
 
@@ -249,13 +248,11 @@ public class ProsessTaskRepository {
                 .setParameter("ferdig", ProsessTaskStatus.FERDIG.getDbKode())
                 .setParameter("tid", opprettetFør);
         query.executeUpdate();
-        entityManager.flush();
     }
 
     public void tømNestePartisjon() {
         var partisjon = "prosess_task_partition_ferdig_" + utledPartisjonsNr(LocalDate.now());
         entityManager.createNativeQuery("TRUNCATE " + partisjon).executeUpdate(); // NOSONAR - denne er OK
-        entityManager.flush();
     }
 
     static String utledPartisjonsNr(LocalDate date) {
