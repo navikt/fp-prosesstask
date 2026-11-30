@@ -50,7 +50,7 @@ public class TaskManagerRepositoryImpl {
 
     private static String POSTGRESQL_FRA_FIL;
 
-    private final String jvmUniqueProcessName = getJvmUniqueProcessName();
+    private static final String JVM_UNIQUE_PROCESS_NAME = ManagementFactory.getRuntimeMXBean().getName();
 
     private final EntityManager entityManager;
     private final Instance<EntityManager> entityManagers;
@@ -213,7 +213,7 @@ public class TaskManagerRepositoryImpl {
                 .setParameter("ids", prosessTaskIds)
                 .setParameter(NESTE_KJØRING, nesteKjøring)
                 .setParameter("naa", now)
-                .setParameter("server", jvmUniqueProcessName)
+                .setParameter("server", getJvmUniqueProcessName())
                 .executeUpdate();
     }
 
@@ -368,8 +368,8 @@ public class TaskManagerRepositoryImpl {
         return o instanceof Number number ? number.intValue() : 0;
     }
 
-    static synchronized String getJvmUniqueProcessName() {
-        return ManagementFactory.getRuntimeMXBean().getName();
+    static String getJvmUniqueProcessName() {
+        return JVM_UNIQUE_PROCESS_NAME;
     }
 
 }

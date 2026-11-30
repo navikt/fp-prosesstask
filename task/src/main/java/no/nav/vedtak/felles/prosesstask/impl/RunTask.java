@@ -1,6 +1,5 @@
 package no.nav.vedtak.felles.prosesstask.impl;
 
-import java.lang.management.ManagementFactory;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLNonTransientConnectionException;
@@ -31,7 +30,6 @@ import no.nav.vedtak.felles.prosesstask.api.ProsessTaskMidlertidigException;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskStatus;
 import no.nav.vedtak.felles.prosesstask.impl.cron.CronExpression;
 import no.nav.vedtak.felles.prosesstask.impl.util.OtelUtil;
-import no.nav.vedtak.felles.prosesstask.spi.ProsessTaskRetryPolicy;
 
 /**
  * Kjører en task. Flere JVM'er kan kjøre tasks i parallell
@@ -215,7 +213,7 @@ public class RunTask {
             // mark row being processed with timestamp and server process id
             var now = LocalDateTime.now();
             pte.setSisteKjøring(now);
-            pte.setSisteKjøringServer(getJvmUniqueProcessName());
+            pte.setSisteKjøringServer(TaskManagerRepositoryImpl.getJvmUniqueProcessName());
             getEntityManager().flush();
         }
 
@@ -283,7 +281,4 @@ public class RunTask {
 
     }
 
-    static synchronized String getJvmUniqueProcessName() {
-        return ManagementFactory.getRuntimeMXBean().getName();
-    }
 }

@@ -11,7 +11,6 @@ import org.slf4j.LoggerFactory;
 
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskFeil;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskStatus;
-import no.nav.vedtak.felles.prosesstask.spi.ProsessTaskRetryPolicy;
 
 /**
  * Samler feilhåndtering som skjer på vanlige prosess tasks.
@@ -74,7 +73,7 @@ public class RunTaskFeilOgStatusEventHåndterer {
 
         // Prøv på nytt hvis kjent exception og feilhåndteringsalgoritmen tilsier nytt forsøk. Ellers fail-fast
         if (feilhåndteringExceptions(t) || (t.getCause() != null && feilhåndteringExceptions(t.getCause()))) {
-            return retryPolicy.retryTask(failureAttempt, t);
+            return retryPolicy.retryTask(failureAttempt);
         }
         return false;
     }

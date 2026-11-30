@@ -2,7 +2,6 @@ package no.nav.vedtak.felles.prosesstask.impl;
 
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,7 +15,6 @@ import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskHandler;
 import no.nav.vedtak.felles.prosesstask.api.TaskType;
 import no.nav.vedtak.felles.prosesstask.impl.cron.CronExpression;
-import no.nav.vedtak.felles.prosesstask.spi.ProsessTaskRetryPolicy;
 
 /**
  *  Referanse til en {@link ProsessTaskHandler}.
@@ -45,16 +43,9 @@ public class ProsessTaskHandlerRef implements AutoCloseable {
         return task.cronExpression().isBlank() ? null : new CronExpression(task.cronExpression());
     }
 
-    public Set<String> requiredProperties() {
-        return getBean().requiredProperties();
-    }
-
     public ProsessTaskRetryPolicy retryPolicy() {
-        return getBean().retryPolicy()
-                .orElseGet(() -> {
-                    var task = getProsessTaskAnnotation();
-                    return new ProsessTaskDefaultRetryPolicy(task.maxFailedRuns(), task.firstDelay(), task.thenDelay());
-                });
+        var task = getProsessTaskAnnotation();
+        return new ProsessTaskRetryPolicy(task.maxFailedRuns(), task.firstDelay(), task.thenDelay());
     }
 
     /** Instansieres ved første kall. Normal-scoped handlere gir klient-proxy. */

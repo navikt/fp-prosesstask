@@ -2,7 +2,6 @@ package no.nav.vedtak.felles.prosesstask.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -29,9 +28,7 @@ class ProsessTaskHandlerRefTest {
         var reference = ProsessTaskHandlerRef.lookup(new TaskType("cdi.dependent"));
         assertThat(reference.getBean().getClass()).isNotEqualTo(DependentHandler.class);
         assertThat(reference.getHandlerClass()).isEqualTo(DependentHandler.class);
-        assertThat(reference.requiredProperties()).containsExactly("required");
         assertThat(reference.cronExpression()).isNotNull();
-        assertThat(reference.retryPolicy()).isNotNull();
         reference.close();
         reference.close();
         assertThat(DependentHandler.DESTROYED.get()).isEqualTo(1);
@@ -44,6 +41,7 @@ class ProsessTaskHandlerRefTest {
         try (var reference = ProsessTaskHandlerRef.lookup(new TaskType("cdi.dependent"))) {
             assertThat(reference.getHandlerClass()).isEqualTo(DependentHandler.class);
             assertThat(reference.cronExpression()).isNotNull();
+            assertThat(reference.retryPolicy().retryTask(4)).isTrue();
         }
         assertThat(DependentHandler.CREATED.get()).isZero();
         assertThat(DependentHandler.DESTROYED.get()).isZero();
@@ -72,11 +70,6 @@ class ProsessTaskHandlerRefTest {
         @PostConstruct
         void init() {
             CREATED.incrementAndGet();
-        }
-
-        @Override
-        public Set<String> requiredProperties() {
-            return Set.of("required");
         }
 
         @Override

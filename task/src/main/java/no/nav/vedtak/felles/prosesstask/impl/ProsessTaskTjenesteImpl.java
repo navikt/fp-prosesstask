@@ -51,33 +51,18 @@ public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
     }
 
     @Override
-    public String lagreValidert(ProsessTaskGruppe sammensattTask) {
-        for (var entry : sammensattTask.getTasks()) {
-            validerProsessTask(entry.task());
-        }
-        return prosessTaskRepository.lagre(sammensattTask);
-    }
-
-    @Override
-    public String lagreValidert(ProsessTaskData task) {
-        // prosesserer enkelt task som en gruppe av 1
-        validerProsessTask(task);
-        var gruppe = new ProsessTaskGruppe(task);
-        return prosessTaskRepository.lagre(gruppe);
-    }
-
-    @Override
     public String lagre(ProsessTaskData task) {
         // prosesserer enkelt task som en gruppe av 1
         var gruppe = new ProsessTaskGruppe(task);
         return prosessTaskRepository.lagre(gruppe);
     }
 
-    private void validerProsessTask(ProsessTaskData task) {
-        try (var ref = ProsessTaskHandlerRef.lookup(task.taskType())) {
-            task.validerProperties(ref.requiredProperties());
-        } catch (InjectionException e) {
-            throw new TekniskException(MANGLER_IMPL, "Mangler implementasjon av " + task.taskType());
+    @Override
+    public void valider(TaskType taskType) {
+        try (var ref = ProsessTaskHandlerRef.lookup(taskType)) {
+            ref.getHandlerClass();
+        } catch (InjectionException _) {
+            throw new TekniskException(MANGLER_IMPL, "Finner ikke gyldig (entydig) implementasjon av " + taskType);
         }
     }
 

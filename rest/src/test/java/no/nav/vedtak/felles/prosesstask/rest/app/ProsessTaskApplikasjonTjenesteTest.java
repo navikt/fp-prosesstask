@@ -54,7 +54,7 @@ class ProsessTaskApplikasjonTjenesteTest {
         verify(tjenesteMock).flaggProsessTaskForRestart(taskId, taskStatus);
 
         assertThat(restartResultatDto.prosessTaskId()).isEqualTo(taskId);
-        assertThat(restartResultatDto.prosessTaskStatus()).isEqualTo(ProsessTaskStatus.KLAR.getDbKode());
+        assertThat(restartResultatDto.prosessTaskStatus()).isEqualTo(ProsessTaskStatus.KLAR);
     }
 
     @Test
@@ -81,7 +81,7 @@ class ProsessTaskApplikasjonTjenesteTest {
         assertThat(result).isPresent();
 
         var prosessTaskDataDto = result.get().prosessTaskDataDto();
-        assertThat(prosessTaskDataDto.status()).isEqualTo(ProsessTaskStatus.FEILET.getDbKode());
+        assertThat(prosessTaskDataDto.status()).isEqualTo(ProsessTaskStatus.FEILET.name());
         assertThat(prosessTaskDataDto.opprettetTid()).isNotNull();
         assertThat(prosessTaskDataDto.taskParametre().stringPropertyNames()).hasSize(1);
         assertThat(prosessTaskDataDto.taskParametre().getProperty("behandlingUUId")).isEqualTo(uuid.toString());
@@ -135,7 +135,8 @@ class ProsessTaskApplikasjonTjenesteTest {
 
         var prosessTaskDataDto = prosessTaskApplikasjonTjeneste.opprettTask(input);
 
-        verify(tjenesteMock).lagreValidert(any(ProsessTaskData.class));
+        verify(tjenesteMock).valider(any(TaskType.class));
+        verify(tjenesteMock).lagre(any(ProsessTaskData.class));
         assertThat(prosessTaskDataDto.taskType()).isEqualTo(TASK_TYPE_NAME);
     }
 
