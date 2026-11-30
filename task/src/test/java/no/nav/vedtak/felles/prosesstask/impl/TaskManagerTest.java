@@ -3,6 +3,7 @@ package no.nav.vedtak.felles.prosesstask.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -30,39 +31,46 @@ class TaskManagerTest extends EntityManagerAwareTest {
     }
 
     @Test
-    void skal_avslutte_paagaende_task_og_ikke_starte_koeede_ved_stop() throws InterruptedException {
+    void skal_fullfore_paagaende_task_ved_preStop_og_taale_nytt_stopp_ved_contextDestroyed() throws Exception {
         var taskManager = new TaskManager(taskManagerRepository, null, null, null);
         taskManager.configureTaskThreads(1, 2);
-        taskManager.startTaskThreads();
+        taskManager.setDelayBetweenPolling(TimeUnit.MINUTES.toMillis(10));
+        taskManager.start();
 
         var started = new CountDownLatch(1);
         var finish = new CountDownLatch(1);
-        var completedWithoutInterrupt = new AtomicBoolean(false);
         var queuedRan = new AtomicBoolean(false);
-
-        taskManager.submitTask(new IdentRunnableTask(1L, () -> {
-            started.countDown();
-            try {
-                if (finish.await(5, TimeUnit.SECONDS)) {
-                    completedWithoutInterrupt.set(!Thread.currentThread().isInterrupted());
+        var workers = taskManager.getRunTaskService();
+        try {
+            var running = taskManager.submitTask(new IdentRunnableTask(1L, () -> {
+                started.countDown();
+                try {
+                    finish.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError("Pågående task ble avbrutt", e);
                 }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+            }, LocalDateTime.now()));
+            assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+            taskManager.submitTask(new IdentRunnableTask(2L, () -> queuedRan.set(true), LocalDateTime.now()));
+
+            var preStop = CompletableFuture.runAsync(taskManager::stop);
+            var deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (!workers.getTaskIds().isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(10);
             }
-        }, LocalDateTime.now()));
+            assertThat(workers.getTaskIds()).isEmpty();
+            assertThat(preStop).isNotDone();
+            finish.countDown();
+            preStop.get(5, TimeUnit.SECONDS);
+            assertThat(running.get(5, TimeUnit.SECONDS)).isTrue();
 
-        taskManager.submitTask(new IdentRunnableTask(2L, () -> queuedRan.set(true), LocalDateTime.now()));
-
-        assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
-
-        var stopThread = Thread.ofPlatform().start(taskManager::stop);
-        // la stop() begynne å vente på pågående task
-        Thread.sleep(100);
-        finish.countDown();
-        stopThread.join(5000);
-
-        assertThat(completedWithoutInterrupt).isTrue();
-        assertThat(queuedRan).isFalse();
-        assertThat(taskManager.getRunTaskService()).isNull();
+            taskManager.stop(); // contextDestroyed etter preStop
+            assertThat(queuedRan).isFalse();
+            assertThat(taskManager.getRunTaskService()).isNull();
+        } finally {
+            finish.countDown();
+            taskManager.stop();
+        }
     }
 }

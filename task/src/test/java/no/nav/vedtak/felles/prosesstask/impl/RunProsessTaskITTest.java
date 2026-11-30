@@ -39,7 +39,7 @@ class RunProsessTaskITTest extends EntityManagerAwareTest {
     @Test
     void skal_kjøre_en_task() {
         // Arrange
-        var pt1 = nyTask(new TaskType("mytask1"));
+        var pt1 = nyTask();
         repo.lagre(pt1);
         repo.flushAndClear();
 
@@ -110,7 +110,7 @@ class RunProsessTaskITTest extends EntityManagerAwareTest {
     @Test
     void skal_kjøre_en_task_som_feiler_og_inkrementere_feilede_forsøk_teller() {
         // Arrange
-        var pt1 = nyTask(new TaskType("mytask1"));
+        var pt1 = nyTask();
         repo.lagre(pt1);
         repo.flushAndClear();
 
@@ -140,7 +140,7 @@ class RunProsessTaskITTest extends EntityManagerAwareTest {
     @Test
     void skal_kjøre_en_task_som_feiler_med_savepoint_og_inkrementere_feilede_forsøk_teller() {
         // Arrange
-        var pt1 = nyTask(new TaskType("mytask1"));
+        var pt1 = nyTask();
         repo.lagre(pt1);
         repo.flushAndClear();
 
@@ -174,7 +174,7 @@ class RunProsessTaskITTest extends EntityManagerAwareTest {
     @Test
     void skal_kjøre_en_task_som_feiler_pga_transient_databasefeil_og_ikke_endre_noe() {
         // Arrange
-        var pt1 = nyTask(new TaskType("mytask1"));
+        var pt1 = nyTask();
         repo.lagre(pt1);
         repo.flushAndClear();
 
@@ -201,10 +201,18 @@ class RunProsessTaskITTest extends EntityManagerAwareTest {
         assertThat(prosessTask.getAntallFeiledeForsøk()).isZero();
     }
 
-    private ProsessTaskData nyTask(TaskType taskType) {
-        var task = ProsessTaskData.forTaskType(taskType);
-        task.setNesteKjøringEtter(now.plusSeconds(-10));
+    private ProsessTaskData nyTask() {
+        var task = ProsessTaskData.forProsessTask(EngangsTask.class);
+        task.setNesteKjøringEtter(now.minusSeconds(10));
         return task;
+    }
+
+    @ProsessTask("test.runTask.engangsTask")
+    static class EngangsTask implements ProsessTaskHandler {
+        @Override
+        public void doTask(ProsessTaskData data) {
+            throw new AssertionError("DummyProsessTaskDispatcher skal kjøre tasken");
+        }
     }
 
     interface DummyConsumer {
