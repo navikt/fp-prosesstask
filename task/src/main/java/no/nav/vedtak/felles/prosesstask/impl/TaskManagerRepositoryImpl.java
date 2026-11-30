@@ -43,8 +43,6 @@ public class TaskManagerRepositoryImpl {
     private static final String NESTE_KJØRING = "neste_kjoering";
 
     private static final Logger LOG = LoggerFactory.getLogger(TaskManagerRepositoryImpl.class);
-    private static final String CACHE_RETRIEVE_MODE = "jakarta.persistence.cache.retrieveMode";
-    private static final String CACHE_STORE_MODE = "jakarta.persistence.cache.storeMode";
 
     private static String SQL_FRA_FIL;
 
@@ -122,8 +120,8 @@ public class TaskManagerRepositoryImpl {
                 .createNativeQuery(sqlForPolling, ProsessTaskEntitet.class) // NOSONAR  - statisk SQL
                 .setParameter(NESTE_KJØRING, etterTid)
                 .setParameter("skip_ids", Set.of(-1))
-                .setHint(CACHE_RETRIEVE_MODE, CacheRetrieveMode.BYPASS)
-                .setHint(CACHE_STORE_MODE, CacheStoreMode.BYPASS)
+                .setCacheRetrieveMode(CacheRetrieveMode.BYPASS)
+                .setCacheStoreMode(CacheStoreMode.BYPASS)
                 .getResultList();
         return tilProsessTask(resultList);
     }
@@ -303,7 +301,7 @@ public class TaskManagerRepositoryImpl {
 
         var query = entityManager.createNativeQuery(sql, ProsessTaskEntitet.class)
                 .setHint(HibernateHints.HINT_FETCH_SIZE, 1)
-                .setHint(CACHE_STORE_MODE, CacheStoreMode.REFRESH)
+                .setCacheStoreMode(CacheStoreMode.REFRESH)
                 .setParameter("id", taskId)
                 .setParameter("taskType", taskType.value())
                 .setParameter(STATUS, status)
@@ -351,22 +349,16 @@ public class TaskManagerRepositoryImpl {
     Map<ProsessTaskStatus, Integer> countTasksForStatus(Set<ProsessTaskStatus> statusSet) {
         var monitorer = statusSet.stream()
             .filter(ProsessTaskStatus::erIkkeKjørt)
-            .map(ProsessTaskStatus::getDbKode)
             .toList();
         Map<ProsessTaskStatus, Integer> resultat = new EnumMap<>(ProsessTaskStatus.class);
         var query = entityManager
-            .createNativeQuery("select status, count(1) from prosess_task where status in (:statuses) group by status")
+            .createQuery("select pt.status as status, count(pt) as antall from ProsessTaskEntitet pt where pt.status in (:statuses) group by pt.status", Tuple.class)
             .setHint(HibernateHints.HINT_READ_ONLY, true)
             .setParameter("statuses", monitorer);
-        @SuppressWarnings("unchecked")
-        List<Object[]> resultatList = query.getResultList();
-        resultatList.forEach(o -> resultat.put(ProsessTaskStatus.valueOf((String) o[0]), intValueFromCount(o[1])));
+        query.getResultList().forEach(t -> resultat.put(t.get("status", ProsessTaskStatus.class), t.get("antall", Long.class).intValue()));
         return resultat;
     }
 
-    private int intValueFromCount(Object o) {
-        return o instanceof Number number ? number.intValue() : 0;
-    }
 
     static String getJvmUniqueProcessName() {
         return JVM_UNIQUE_PROCESS_NAME;

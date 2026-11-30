@@ -62,7 +62,12 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
 
     @Test
     void test_finn_ukjent_id_returnerer_null() {
-        Assertions.assertThat(prosessTaskRepository.finn(-999L)).isNull();
+        Assertions.assertThat(prosessTaskRepository.finn(-999L)).isEmpty();
+    }
+
+    @Test
+    void test_hent_ukjent_id_gir_exception() {
+        Assertions.assertThatThrownBy(() -> prosessTaskRepository.hent(-999L)).isInstanceOf(Exception.class);
     }
 
 

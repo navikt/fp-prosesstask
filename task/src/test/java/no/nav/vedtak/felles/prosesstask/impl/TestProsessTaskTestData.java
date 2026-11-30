@@ -1,13 +1,11 @@
 package no.nav.vedtak.felles.prosesstask.impl;
 
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.Query;
-
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
 
 public class TestProsessTaskTestData {
 
-    private EntityManager entityManager;
+    private final EntityManager entityManager;
 
     public TestProsessTaskTestData(EntityManager entityManager) {
         this.entityManager = entityManager;

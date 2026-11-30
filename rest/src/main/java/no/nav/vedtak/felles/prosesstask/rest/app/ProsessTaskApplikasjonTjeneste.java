@@ -54,11 +54,9 @@ public class ProsessTaskApplikasjonTjeneste {
     }
 
     public Optional<FeiletProsessTaskDataDto> finnFeiletProsessTask(Long prosessTaskId) {
-        var taskData = prosessTaskTjeneste.finn(prosessTaskId);
-        if (taskData != null && ProsessTaskStatus.FEILET.equals(taskData.getStatus())) {
-            return Optional.of(ProsessTaskDataKonverter.tilFeiletProsessTaskDataDto(taskData));
-        }
-        return Optional.empty();
+        return prosessTaskTjeneste.finn(prosessTaskId)
+            .filter(task -> ProsessTaskStatus.FEILET.equals(task.getStatus()))
+            .map(ProsessTaskDataKonverter::tilFeiletProsessTaskDataDto);
     }
 
     public void setProsessTaskFerdig(Long prosessTaskId, ProsessTaskStatus status) {

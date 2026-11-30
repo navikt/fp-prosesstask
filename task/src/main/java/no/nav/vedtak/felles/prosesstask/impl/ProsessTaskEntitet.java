@@ -15,12 +15,15 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Converter;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import jakarta.validation.constraints.NotNull;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskDataBuilder;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskInfo;
@@ -37,6 +40,7 @@ public class ProsessTaskEntitet {
     @Column(name = "feilede_forsoek")
     private Integer feiledeForsøk = 0;
 
+    @NotNull
     @Column(name = "task_gruppe")
     private String gruppe;
 
@@ -52,6 +56,7 @@ public class ProsessTaskEntitet {
     @Column(name = "task_payload")
     private String payload;
 
+    @NotNull
     @Column(name = "prioritet", nullable = false)
     private int prioritet;
 
@@ -59,6 +64,7 @@ public class ProsessTaskEntitet {
     @Column(name = "task_parametere")
     private Properties props = new Properties();
 
+    @NotNull
     @Column(name = "task_sekvens", nullable = false)
     private String sekvens;
 
@@ -75,20 +81,23 @@ public class ProsessTaskEntitet {
     @Column(name = "siste_kjoering_server")
     private String sisteKjøringServerProsess;
 
+    @NotNull
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
-    private String status = ProsessTaskStatus.KLAR.getDbKode();
+    private ProsessTaskStatus status = ProsessTaskStatus.KLAR;
 
+    @NotNull
     @Column(name = "task_type", nullable = false)
     private String taskType;
 
-    @Column(name = "opprettet_av", nullable = false)
+    @Column(name = "opprettet_av", nullable = false) // Noen er nullable (gcp) men default overalt. Vurder NotNull-annotering. Pass på overskriving ved oppdatering
     private String opprettetAv = "SYSTEM";
 
     @Version
     @Column(name = "versjon", nullable = false)
     private Long versjon;
 
-    @Column(name = "opprettet_tid", insertable = false, updatable = false)
+    @Column(name = "opprettet_tid", insertable = false, updatable = false) // Er not null med default overalt. Vurder NotNull-annotering
     private LocalDateTime opprettetTid;
 
     protected ProsessTaskEntitet() {
@@ -171,11 +180,11 @@ public class ProsessTaskEntitet {
     }
 
     public ProsessTaskStatus getStatus() {
-        return ProsessTaskStatus.valueOf(status);
+        return status;
     }
 
     void setStatus(ProsessTaskStatus status) {
-        this.status = status.getDbKode();
+        this.status = status;
     }
 
     public String getTaskName() {
@@ -226,28 +235,15 @@ public class ProsessTaskEntitet {
         return task;
     }
 
-    String getPropertiesAsString() throws IOException {
-        if (props == null || props.isEmpty()) {
-            return null;
-        } else {
-            var sw = new StringWriter(200);
-            props.store(sw, null);
-            return sw.toString();
-        }
-
-    }
-
     ProsessTaskEntitet kopierFraEksisterende(ProsessTaskInfo prosessTask) {
         Objects.requireNonNull(prosessTask, "prosessTask");
         Objects.requireNonNull(prosessTask.getId(), "prosessTask#id");
 
-        this.id = prosessTask.getId();
         this.sisteFeilKode = prosessTask.getSisteFeilKode();
         this.sisteFeilTekst = prosessTask.getSisteFeil();
         this.feiledeForsøk = prosessTask.getAntallFeiledeForsøk();
         this.sisteKjøring = prosessTask.getSistKjørt();
-        kopierBasicFelter(prosessTask);
-        return this;
+        return kopierBasicFelter(prosessTask);
     }
 
     ProsessTaskEntitet kopierFraNy(ProsessTaskInfo prosessTask) {
@@ -264,8 +260,9 @@ public class ProsessTaskEntitet {
         this.nesteKjøringEtter = prosessTask.getNesteKjøringEtter();
         this.prioritet = prosessTask.getPriority();
 
-        this.props = prosessTask.getProperties();
-        this.status = prosessTask.getStatus().getDbKode();
+        this.props = new Properties();
+        this.props.putAll(prosessTask.getProperties());
+        this.status = prosessTask.getStatus();
         this.gruppe = prosessTask.getGruppe();
         this.sekvens = prosessTask.getSekvens();
         this.payload = prosessTask.getPayloadAsString();

@@ -1,5 +1,8 @@
 package no.nav.vedtak.felles.prosesstask.api;
 
+/**
+ * Status for en prosesstask. Enum-navnene lagres direkte i databasen (PROSESS_TASK.STATUS) og må ikke endres.
+ */
 public enum ProsessTaskStatus {
 
     KLAR,
@@ -13,10 +16,6 @@ public enum ProsessTaskStatus {
         return this.name();
     }
 
-    @Override
-    public String toString() {
-        return getDbKode();
-    }
 
     public boolean erKjørt() {
         return this == FERDIG || this == KJOERT;

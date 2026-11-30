@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 
@@ -67,7 +68,7 @@ public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
     }
 
     @Override
-    public ProsessTaskData finn(Long prosessTaskId) {
+    public Optional<ProsessTaskData> finn(Long prosessTaskId) {
         return prosessTaskRepository.finn(prosessTaskId);
     }
 
@@ -121,11 +122,7 @@ public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
 
     @Override
     public void setProsessTaskFerdig(Long prosessTaskId, ProsessTaskStatus status) {
-        var taskData = prosessTaskRepository.finn(prosessTaskId);
-        if (taskData == null) {
-            throw new TekniskException(UKJENT_TASK_FEIL_ID,
-                    String.format("Ingen prosesstask med id %s eksisterer", prosessTaskId));
-        }
+        var taskData = prosessTaskRepository.hent(prosessTaskId);
         if (!status.equals(taskData.getStatus())) {
             throw new TekniskException(STATUS_IKKE_FEILET,
                     String.format("Prosesstasken %s har ikke status %s og kan ikke settes FERDIG", prosessTaskId, status));
@@ -138,11 +135,25 @@ public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
 
     @Override
     public void flaggProsessTaskForRestart(Long prosessTaskId, ProsessTaskStatus oppgittStatus) {
-        var ptd = prosessTaskRepository.finn(prosessTaskId);
+        var ptd = prosessTaskRepository.hent(prosessTaskId);
 
-        validerBetingelserForRestart(prosessTaskId, oppgittStatus, ptd);
+        if (ptd.getStatus().erKjørt()) {
+            throw new TekniskException(KAN_IKKE_RESTARTE_FERDIG_TASK_FEIL_ID,
+                String.format("Prosesstasken %s har allerede kjørt ferdig, og kan ikke kjøres på nytt", prosessTaskId));
+        }
+        if (!ProsessTaskStatus.KLAR.equals(ptd.getStatus()) && !ptd.getStatus().equals(oppgittStatus)) {
+            throw new TekniskException(MAA_ANGI_NAVARENDE_STATUS_FEIL_ID,
+                String.format("Prosesstasken %s har ikke status KLAR. For restart må nåværende status angis.", prosessTaskId));
+        }
 
-        oppdaterProsessTaskDataMedKjoerbarStatus(ptd);
+        ptd.setStatus(ProsessTaskStatus.KLAR);
+        ptd.setNesteKjøringEtter(LocalDateTime.now());
+        ptd.setSisteFeilKode(null);
+        ptd.setSisteFeil(null);
+
+        if (ptd.getAntallFeiledeForsøk() > 0) {
+            ptd.setAntallFeiledeForsøk(ptd.getAntallFeiledeForsøk() - 1);
+        }
         prosessTaskRepository.lagre(ptd);
     }
 
@@ -183,34 +194,6 @@ public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
             task.setProperties(properties);
         }
         prosessTaskRepository.lagre(task);
-    }
-
-    private void oppdaterProsessTaskDataMedKjoerbarStatus(ProsessTaskData task) {
-
-        task.setStatus(ProsessTaskStatus.KLAR);
-        task.setNesteKjøringEtter(LocalDateTime.now());
-        task.setSisteFeilKode(null);
-        task.setSisteFeil(null);
-
-        if (task.getAntallFeiledeForsøk() > 0) {
-            task.setAntallFeiledeForsøk(task.getAntallFeiledeForsøk() - 1);
-        }
-    }
-
-    private void validerBetingelserForRestart(Long prosessTaskId, ProsessTaskStatus nåværendeStatus, ProsessTaskData ptd) {
-        if (ptd != null) {
-            if (ptd.getStatus().equals(ProsessTaskStatus.FERDIG) || ptd.getStatus().equals(ProsessTaskStatus.KJOERT)) {
-                throw new TekniskException(KAN_IKKE_RESTARTE_FERDIG_TASK_FEIL_ID,
-                        String.format("Prosesstasken %s har allerede kjørt ferdig, og kan ikke kjøres på nytt", prosessTaskId));
-            }
-            if (!ProsessTaskStatus.KLAR.equals(ptd.getStatus()) && !ptd.getStatus().equals(nåværendeStatus)) {
-                throw new TekniskException(MAA_ANGI_NAVARENDE_STATUS_FEIL_ID,
-                        String.format("Prosesstasken %s har ikke status KLAR. For restart må nåværende status angis.", prosessTaskId));
-            }
-        } else {
-            throw new TekniskException(UKJENT_TASK_FEIL_ID,
-                    String.format("Ingen prosesstask med id %s eksisterer", prosessTaskId));
-        }
     }
 
 }

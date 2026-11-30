@@ -56,7 +56,7 @@ class RunProsessTaskITTest extends EntityManagerAwareTest {
         // Assert
         assertThat(allDone.get()).isTrue();
 
-        var prosessTask = repo.finn(pt1.getId());
+        var prosessTask = repo.hent(pt1.getId());
         assertThat(prosessTask).isNotNull();
         assertThat(prosessTask.getSistKjørt()).isNotNull();
         assertThat(prosessTask.getSisteFeil()).isNull();
@@ -84,7 +84,7 @@ class RunProsessTaskITTest extends EntityManagerAwareTest {
         // Assert
         assertThat(allDone.get()).isTrue();
 
-        var prosessTask = repo.finn(pt1.getId());
+        var prosessTask = repo.hent(pt1.getId());
         assertThat(prosessTask).isNotNull();
         assertThat(prosessTask.getSistKjørt()).isNotNull();
         assertThat(prosessTask.getSisteFeil()).isNull();
@@ -130,7 +130,7 @@ class RunProsessTaskITTest extends EntityManagerAwareTest {
         // Assert
         assertThat(allDone.get()).isTrue();
 
-        var prosessTask = repo.finn(pt1.getId());
+        var prosessTask = repo.hent(pt1.getId());
         assertThat(prosessTask).isNotNull();
         assertThat(prosessTask.getSistKjørt()).isNotNull();
         assertThat(prosessTask.getSisteFeil()).contains("I am a walrus!");
@@ -161,7 +161,7 @@ class RunProsessTaskITTest extends EntityManagerAwareTest {
         // Assert
         assertThat(allDone.get()).isTrue();
 
-        var prosessTask = repo.finn(pt1.getId());
+        var prosessTask = repo.hent(pt1.getId());
         assertThat(prosessTask).isNotNull();
         assertThat(prosessTask.getSistKjørt()).isNotNull();
         assertThat(prosessTask.getSisteFeil())
@@ -192,7 +192,7 @@ class RunProsessTaskITTest extends EntityManagerAwareTest {
         // Assert
         assertThat(allDone.get()).isTrue();
 
-        var prosessTask = repo.finn(pt1.getId());
+        var prosessTask = repo.hent(pt1.getId());
         assertThat(prosessTask).isNotNull();
         assertThat(prosessTask.getSistKjørt()).isNotNull();
 
