@@ -73,6 +73,11 @@ public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
     }
 
     @Override
+     public ProsessTaskData hent(Long prosessTaskId) {
+        return prosessTaskRepository.hent(prosessTaskId);
+    }
+
+    @Override
     public List<ProsessTaskData> finnUferdigForGruppe(String gruppe) {
         return prosessTaskRepository.finnGruppeIkkeFerdig(gruppe);
     }

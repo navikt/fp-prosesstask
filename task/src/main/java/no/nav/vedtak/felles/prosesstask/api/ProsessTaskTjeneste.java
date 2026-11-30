@@ -22,6 +22,7 @@ public interface ProsessTaskTjeneste {
      * Søk etter en tekststreng innen tidsintervall kan ta lang tid - fortrinnsvis interaktiv bruk
      */
     Optional<ProsessTaskData> finn(Long prosessTaskId);
+    ProsessTaskData hent(Long prosessTaskId); // Exception hvis ikke funnet
 
     List<ProsessTaskData> finnUferdigForGruppe(String gruppe);
 
