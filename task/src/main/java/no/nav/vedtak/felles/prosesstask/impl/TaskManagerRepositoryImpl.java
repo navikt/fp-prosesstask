@@ -215,7 +215,7 @@ public class TaskManagerRepositoryImpl {
     @ActivateRequestContext
     @Transactional
     @SuppressWarnings({ "resource" })
-    List<ProsessTaskEntitet> pollNesteScrollingUpdate(int numberOfTasks, long waitTimeBeforeNextPollingAttemptSecs, Set<Long> skipIds) {
+    List<ProsessTaskEntitet> pollNesteScrollingUpdate(int numberOfTasks, int waitTimeBeforeNextPollingAttemptSecs, Set<Long> skipIds) {
         var numberOfTasksStillToGo = numberOfTasks;
         List<ProsessTaskEntitet> tasksToRun = new ArrayList<>(numberOfTasks);
 

@@ -73,7 +73,7 @@ public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
     }
 
     @Override
-     public ProsessTaskData hent(Long prosessTaskId) {
+    public ProsessTaskData hent(Long prosessTaskId) {
         return prosessTaskRepository.hent(prosessTaskId);
     }
 

@@ -34,7 +34,7 @@ class TaskManagerTest extends EntityManagerAwareTest {
     void skal_fullfore_paagaende_task_ved_preStop_og_taale_nytt_stopp_ved_contextDestroyed() throws Exception {
         var taskManager = new TaskManager(taskManagerRepository, null, null, null);
         taskManager.configureTaskThreads(1, 2);
-        taskManager.setDelayBetweenPolling(TimeUnit.MINUTES.toMillis(10));
+        taskManager.setDelayBetweenPolling((int) TimeUnit.MINUTES.toMillis(10));
         taskManager.start();
 
         var started = new CountDownLatch(1);
