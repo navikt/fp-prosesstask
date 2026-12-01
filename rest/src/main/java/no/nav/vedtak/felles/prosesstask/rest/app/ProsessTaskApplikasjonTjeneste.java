@@ -60,11 +60,19 @@ public class ProsessTaskApplikasjonTjeneste {
     }
 
     public void setProsessTaskFerdig(Long prosessTaskId, ProsessTaskStatus status) {
-        prosessTaskTjeneste.setProsessTaskFerdig(prosessTaskId, status);
+        var task = prosessTaskTjeneste.hent(prosessTaskId);
+        if (task.getStatus().erKjørt() || !task.getStatus().equals(status)) {
+            throw new IllegalStateException(String.format("Prosesstasken %s har ikke status %s og kan ikke settes FERDIG", prosessTaskId, status));
+        }
+        prosessTaskTjeneste.setProsessTaskFerdig(prosessTaskId);
     }
 
     public ProsessTaskRestartResultatDto flaggProsessTaskForRestart(Long prosessTaskId, ProsessTaskStatus status) {
-        prosessTaskTjeneste.flaggProsessTaskForRestart(prosessTaskId, status);
+        var task = prosessTaskTjeneste.hent(prosessTaskId);
+        if (task.getStatus().erKjørt() || !task.getStatus().equals(status)) {
+            throw new IllegalStateException(String.format("Prosesstasken %s har ikke status %s og kan ikke restartes", prosessTaskId, status));
+        }
+        prosessTaskTjeneste.setProsessTaskKlar(prosessTaskId);
 
         return new ProsessTaskRestartResultatDto(prosessTaskId, ProsessTaskStatus.KLAR, LocalDateTime.now());
     }

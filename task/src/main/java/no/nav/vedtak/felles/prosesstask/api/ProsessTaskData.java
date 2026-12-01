@@ -9,17 +9,14 @@ import java.util.regex.Pattern;
 
 import org.slf4j.MDC;
 
+import no.nav.vedtak.felles.prosesstask.impl.ProsessTaskEntitet;
+
 /**
  * Task info describing the task to run, including error handling.
  */
 public class ProsessTaskData implements ProsessTaskInfo {
 
     public static final Pattern VALID_KEY_PATTERN = Pattern.compile("[a-zA-Z0-9_\\.]+$");
-
-    /*
-     * Reservert for tasks med status VENTER_SVAR
-     */
-    private static final String HENDELSE_PROPERTY = "hendelse";
 
     private final Properties props = new Properties();
     private final TaskType taskType;
@@ -93,11 +90,7 @@ public class ProsessTaskData implements ProsessTaskInfo {
 
     @Override
     public Optional<String> getVentetHendelse() {
-        return Optional.ofNullable(getPropertyValue(HENDELSE_PROPERTY));
-    }
-
-    void setVentetHendelse(String hendelse) {
-        setProperty(HENDELSE_PROPERTY, hendelse);
+        return Optional.ofNullable(getPropertyValue(ProsessTaskEntitet.HENDELSE_PROPERTY));
     }
 
     @Override
@@ -333,11 +326,6 @@ public class ProsessTaskData implements ProsessTaskInfo {
             + ", props=" + getProperties()
             + ", status=" + getStatus()
             + ">";
-    }
-
-    public void venterPåHendelse(String hendelse) {
-        setVentetHendelse(hendelse);
-        setStatus(ProsessTaskStatus.VENTER_SVAR);
     }
 
     // Sett til null for å fjerne.

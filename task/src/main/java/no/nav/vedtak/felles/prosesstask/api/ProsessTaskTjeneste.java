@@ -8,11 +8,14 @@ import java.util.Properties;
 
 public interface ProsessTaskTjeneste {
 
-    /** Lagrer gruppe (lages gruppe for enkeltTask) og returnerer gruppe-id. */
-    String lagre(ProsessTaskGruppe tasks); // Skipper validering - OK hvis opprettet fra classe
-    String lagre(ProsessTaskData enkeltTask); // Skipper validering - OK hvis opprettet fra classe
+    /*
+      * Lagrer tasks (lages gruppe for enkeltTask) med tilstand KLAR og returnerer gruppe-id.
+      * Det er ikke tillatt å oppdatere eksisterende tasks gjennom lagre.
+      */
+    String lagre(ProsessTaskGruppe tasks);
+    String lagre(ProsessTaskData enkeltTask);
 
-    /** Validerer at tasktypen har en implementasjon, eller kastes en VLException. */
+    // Validerer at tasktypen har en implementasjon, eller kastes en VLException.
     void valider(TaskType taskType);
 
     /*
@@ -37,20 +40,23 @@ public interface ProsessTaskTjeneste {
     List<ProsessTaskData> finnAktive(String saksnummer, ProsessTaskStatus... status);
 
     /*
-     * Tar task av vent ved mottatt hendelse og setter eventuelle properties
+     * Metoder for status-tilstandshåndtering
+     * - Sett en prosesstask uansett tilstand til FERDIG
+     * - Setter task på vent på angitt hendelse (KLAR -> VENTER_SVAR)
+     * - Tar task av vent ved mottatt hendelse og setter eventuelle properties (VENTER_SVAR -> KLAR)
+     * - Marker en ventende task som feilet og fjerner hendelse-property så ny full kjøring mulig (VENTER_SVAR -> FEILET)
+     * - Sett en task med tilstand FEILET klar til kjøring
      */
-    void mottaHendelse(ProsessTaskData task, String hendelse, Properties properties);
+    void setProsessTaskFerdig(Long prosessTaskId);
+    void venterHendelse(Long prosessTaskId, String hendelse);
+    void mottaHendelse(Long prosessTaskId, String hendelse, Properties properties);
+    void setVentendeTaskFeilet(Long prosessTaskId, String feilmelding);
+    void setProsessTaskKlar(Long prosessTaskId);
 
     /*
-     * Setter hhv angitt og alle feilede task til klar slik at de kjøres på nytt
+     * Setter alle feilete tasks til KLAR for nytt forsøk
      */
-    void flaggProsessTaskForRestart(Long prosessTaskId, ProsessTaskStatus oppgittStatus);
     int restartAlleFeiledeTasks();
-
-    /*
-     * Setter angitttask til status FERDIG så den ikke
-     */
-    void setProsessTaskFerdig(Long prosessTaskId, ProsessTaskStatus status);
 
     /*
      * Slett ett år gamle tasks for hhv Oracle (slettÅrsgamleFerdige) og Postgres (tømNestePartisjon - antatt partisjoner)

@@ -15,24 +15,11 @@ class ProsessTaskDataTest {
 
     private static final TaskType ORIGINALTYPE = new TaskType("ORIGINALTYPE");
 
-    private static final String HENDELSE_KEY = "ØKONOMI_OPPDRAG_KVITTERING";
-
     private ProsessTaskData original;
 
     @BeforeEach
     void oppsett() {
         original = new ProsessTaskData(ORIGINALTYPE);
-    }
-
-    @Test
-    void testVenterPåHendelse() {
-        // Arrange
-        // Act
-        original.venterPåHendelse(HENDELSE_KEY);
-        // Assert
-        assertThat(original.getStatus()).isEqualTo(ProsessTaskStatus.VENTER_SVAR);
-        var venterPå = original.getVentetHendelse();
-        assertThat(venterPå).isPresent().hasValue(HENDELSE_KEY);
     }
 
     @Test
