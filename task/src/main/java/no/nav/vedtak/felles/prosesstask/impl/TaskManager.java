@@ -21,6 +21,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -36,16 +37,51 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Any;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
-import jakarta.persistence.EntityManager;
 import no.nav.vedtak.exception.TekniskException;
-import no.nav.vedtak.felles.jpa.TransactionHandler;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskDispatcher;
 import no.nav.vedtak.felles.prosesstask.api.TaskMonitor;
 import no.nav.vedtak.felles.prosesstask.impl.util.OtelUtil;
 import no.nav.vedtak.server.Controllable;
 
 /**
- * Main class handling polling tasks and dispatching these.
+ * Hovedklasse for polling, fordeling og kjøring av prosesstasks på tvers av pods.
+ * <p>
+ * <b>Livssyklus og konfigurasjon:</b>
+ * Registreres som {@code @ApplicationScoped} {@link Controllable} og startes/stoppes av applikasjonens
+ * {@code ApplicationServiceStarter}. Konsumenter har ingen direkte referanse til {@code TaskManager}; all
+ * konfigurasjon gjøres via miljøvariabler ({@code TASK_MANAGER_*}).
+ * <p>
+ * <b>Trådmodell (to executors):</b>
+ * <ul>
+ *   <li><b>Poller-tråd ({@code TaskManager-poller})</b> – enkelttrådet {@link ScheduledExecutorService} som kjører tre
+ *       periodiske jobber serielt på samme tråd:
+ *       <ol>
+ *         <li>{@link PollAvailableTasks} – poller DB hvert {@code delayBetweenPollingMillis} ms</li>
+ *         <li>{@link MoveToDonePartition} – flytter {@code KJOERT} til {@code FERDIG}-partisjon hvert 5. minutt</li>
+ *         <li>{@link UpdateTaskMonitor} – oppdaterer statusmålinger for {@link TaskMonitor} hvert 5. minutt</li>
+ *       </ol>
+ *       I tillegg kan ferdige worker-tråder trigge en koalesert ekstra poll ({@link #doSinglePollingAsync()}, styrt av
+ *       {@code pollPending}) når internkøen tømmes.</li>
+ *   <li><b>Worker-pool ({@code TaskManager-runtask})</b> – fast {@link ThreadPoolExecutor} med
+ *       {@code numberOfTaskRunnerThreads} tråder og en begrenset {@link ArrayBlockingQueue} med størrelse
+ *       {@code maxNumberOfTasksToPoll}. Tasks pakkes som {@link IdentFutureTask} slik at polleren kan hente ut ID-ene
+ *       til oppgaver som allerede ligger i minnekøen og ekskludere dem ({@code skip_ids}) fra neste DB-poll.</li>
+ * </ul>
+ * <p>
+ * <b>Flyt (poll → dispatch → kjøring → nedstengning):</b>
+ * <ol>
+ *   <li>Polleren sjekker ledig kapasitet i internkøen og henter inntil {@code min(kapasitet, maxNumberOfTasksToPoll)}
+ *       klare tasks via {@link TaskManagerRepositoryImpl#pollNesteScrollingUpdate}. Plukkingen kjører i egen transaksjon
+ *       som committer {@code neste_kjoering_etter} og {@code siste_kjoering_plukk_ts} <i>før</i> tasks legges på
+ *       worker-køen, slik at andre pods ikke plukker de samme radene.</li>
+ *   <li>Hver pollet task sendes som en {@link TaskManagerRunnableTask} til worker-poolen.</li>
+ *   <li>Worker-tråden kjører {@link RunTask} i egen CDI RequestContext og transaksjon, låser raden med
+ *       {@code FOR UPDATE SKIP LOCKED}, setter JDBC savepoint og kjører handleren. Ved total rollback kjøres
+ *       {@link FatalErrorTask} i en ny transaksjon for å logge feilen på tasken.</li>
+ *   <li>Ved {@link #stop()} kanselleres planlagte poller-jobber og poller-tråden stoppes umiddelbart, mens
+ *       worker-poolen tømmer køen for ikke-påbegynte tasks og venter inntil 15 sekunder på at pågående tasks skal bli
+ *       ferdige før {@code shutdownNow()}.</li>
+ * </ol>
  */
 @ApplicationScoped
 public class TaskManager implements Controllable {
@@ -71,7 +107,7 @@ public class TaskManager implements Controllable {
     /**
      * Delay between each interval of polling. (millis)
      */
-    private long delayBetweenPollingMillis = getSystemPropertyWithLowerBoundry(TASK_MANAGER_POLLING_DELAY, 500L, 1L);
+    private int delayBetweenPollingMillis = getSystemPropertyWithLowerBoundry(TASK_MANAGER_POLLING_DELAY, 500, 1);
 
     /**
      * Max number of tasks that will be attempted to poll on every try.
@@ -82,17 +118,19 @@ public class TaskManager implements Controllable {
      * Ventetid før neste polling forsøk (antar dersom task ikke plukkes raskt nok,
      * kan en annen poller ta over). (sekunder)
      */
-    private final long waitTimeBeforeNextPollingAttemptSecs = getSystemPropertyWithLowerBoundry(TASK_MANAGER_POLLING_WAIT, 30L, 1L);
+    private final int waitTimeBeforeNextPollingAttemptSecs = getSystemPropertyWithLowerBoundry(TASK_MANAGER_POLLING_WAIT, 30, 1);
+
+    private final Object lifecycleLock = new Object();
 
     /**
      * Executor for å håndtere tråder for å kjøre tasks.
      */
-    private IdentExecutorService runTaskService;
+    private final AtomicReference<IdentExecutorService> runTaskService = new AtomicReference<>();
 
     /**
      * Single scheduled thread handling polling.
      */
-    private ScheduledExecutorService pollingService;
+    private final AtomicReference<ScheduledExecutorService> pollingService = new AtomicReference<>();
 
     /**
      * Future for å kunne kansellere polling.
@@ -102,17 +140,26 @@ public class TaskManager implements Controllable {
     /**
      * Implementasjon av dispatcher for å faktisk kjøre tasks.
      */
-    private ProsessTaskDispatcher taskDispatcher;
+    private final AtomicReference<ProsessTaskDispatcher> taskDispatcher = new AtomicReference<>();
+
+    private final AtomicBoolean pollPending = new AtomicBoolean();
 
     /*
-     * Factory for RunTask/FatalErrorTask (begge @Dependent) - én ny instans per kjøring av en task.
-     * - Instance er en trådsikker referanse, ikke en bønne-instans.
-     * - get() lager en ny instans. Den blir en avhengig (dependent) av TaskManager og lever like lenge som den
-     *   (dvs til applikasjonen stopper) - med mindre den eksplisitt destrueres.
-     * - destroy() MÅ derfor kalles etter hver kjøring (i finally). Da kalles @PreDestroy og avhengige bønner
-     *   (bl.a. interceptorer for @Transactional/@ActivateRequestContext) frigjøres.
-     * - CDI-kontekster er trådbundne: RequestScoped (EntityManager) aktiveres av @ActivateRequestContext på
-     *   RunTask/FatalErrorTask på worker-tråden, ikke av tråden som pollet tasken.
+     * CDI-kontekst og transaksjonshåndtering på tvers av poller- og worker-tråder:
+     *
+     * CDI-kontekster (bl.a. @RequestScoped EntityManager) er trådbundne og eksisterer ikke automatisk på bakgrunnstråder.
+     * - Poller-tråden: TaskManagerRepositoryImpl er @Dependent på TaskManager og holder en @RequestScoped EntityManager-proxy.
+     *   Metodene som kalles fra poller-tråden (pollNesteScrollingUpdate, moveToDonePartition, countTasksForStatus, verifyStartup)
+     *   er annotert med @ActivateRequestContext og @Transactional, slik at hver operasjon får sin egen RequestContext og
+     *   transaksjon som ryddes automatisk når kallet returnerer.
+     * - Worker-trådene: RunTask og FatalErrorTask er begge @Dependent med @ActivateRequestContext og @Transactional, slik at
+     *   hver task-kjøring får sin egen isolerte EntityManager og transaksjon på worker-tråden.
+     *
+     * Instance<RunTask> / Instance<FatalErrorTask> fungerer som trådsikre factory-metoder (én ny instans per task-kjøring):
+     * - get() oppretter en ny @Dependent-instans knyttet til TaskManager. Uten eksplisitt destroy() lever den like lenge som
+     *   @ApplicationScoped TaskManager (dvs. til JVM-en stopper) og lekker minne.
+     * - TaskManagerRunnableTask MÅ derfor kalle destroy() i finally etter hver kjøring, slik at @PreDestroy og tilhørende
+     *   interceptor-tilstand frigjøres.
      */
     private Instance<RunTask> runTasks;
     private Instance<FatalErrorTask> fatalErrorTasks;
@@ -139,7 +186,7 @@ public class TaskManager implements Controllable {
         this.fatalErrorTasks = fatalErrorTasks;
 
         if (dispatcher != null) {
-            this.taskDispatcher = selectProsessTaskDispatcher(dispatcher);
+            this.taskDispatcher.set(selectProsessTaskDispatcher(dispatcher));
         }
     }
 
@@ -166,41 +213,46 @@ public class TaskManager implements Controllable {
         }
     }
 
-    public synchronized void setProsessTaskDispatcher(ProsessTaskDispatcher taskDispatcher) {
+    void setProsessTaskDispatcher(ProsessTaskDispatcher taskDispatcher) {
         Objects.requireNonNull(taskDispatcher, "taskDispatcher");
-        this.taskDispatcher = taskDispatcher;
+        this.taskDispatcher.set(taskDispatcher);
     }
 
-    synchronized ProsessTaskDispatcher getTaskDispatcher() {
-        return this.taskDispatcher;
+    ProsessTaskDispatcher getTaskDispatcher() {
+        return this.taskDispatcher.get();
     }
 
-    public synchronized void setDelayBetweenPolling(long delayBetweenPolling) {
+    void setDelayBetweenPolling(int delayBetweenPolling) {
         if (delayBetweenPolling < 0) {
             throw new IllegalArgumentException("delayBetweenPolling < 0" + delayBetweenPolling);
         }
-        this.delayBetweenPollingMillis = delayBetweenPolling;
+        synchronized (lifecycleLock) {
+            this.delayBetweenPollingMillis = delayBetweenPolling;
+        }
     }
 
-    public synchronized void configureTaskThreads(int numberOfTaskRunnerThreads, int maxNumberOfTasksToPoll) {
-        this.numberOfTaskRunnerThreads = numberOfTaskRunnerThreads;
-
+    void configureTaskThreads(int numberOfTaskRunnerThreads, int maxNumberOfTasksToPoll) {
         if (maxNumberOfTasksToPoll <= 0) {
             throw new TekniskException("PT-955392", "maxNumberOfTasksToPoll<=0: ugyldig");
         }
-        this.maxNumberOfTasksToPoll = maxNumberOfTasksToPoll;
+        synchronized (lifecycleLock) {
+            this.numberOfTaskRunnerThreads = numberOfTaskRunnerThreads;
+            this.maxNumberOfTasksToPoll = maxNumberOfTasksToPoll;
+        }
     }
 
     @Override
-    public synchronized void start() {
-        if (this.numberOfTaskRunnerThreads > 0) {
-            getTransactionManagerRepository().verifyStartup();
-            startTaskThreads();
-            startPollerThread();
-        } else {
-            LOG.info(
-                "Kan ikke starte {}, ingen tråder konfigurert, sjekk om du har konfigurert kontaineren din riktig bør ha minst en cpu tilgjengelig.",
-                getClass().getSimpleName());
+    public void start() {
+        synchronized (lifecycleLock) {
+            if (this.numberOfTaskRunnerThreads > 0) {
+                getTransactionManagerRepository().verifyStartup();
+                startTaskThreads();
+                startPollerThread();
+            } else {
+                LOG.info(
+                    "Kan ikke starte {}, ingen tråder konfigurert, sjekk om du har konfigurert kontaineren din riktig bør ha minst en cpu tilgjengelig.",
+                    getClass().getSimpleName());
+            }
         }
     }
 
@@ -208,15 +260,14 @@ public class TaskManager implements Controllable {
     public void stop() {
         ScheduledExecutorService ps;
         IdentExecutorService rts;
-        synchronized (this) {
+        synchronized (lifecycleLock) {
             if (pollingServiceScheduledFutures != null) {
                 pollingServiceScheduledFutures.forEach(s -> s.cancel(true));
                 pollingServiceScheduledFutures = null;
             }
-            ps = pollingService;
-            pollingService = null;
-            rts = runTaskService;
-            runTaskService = null;
+            ps = pollingService.getAndSet(null);
+            rts = runTaskService.getAndSet(null);
+            pollPending.set(false);
         }
         if (ps != null) {
             ps.shutdownNow();
@@ -226,29 +277,34 @@ public class TaskManager implements Controllable {
         }
     }
 
-    synchronized void startPollerThread() {
-        if (pollingServiceScheduledFutures != null) {
-            throw new IllegalStateException("Service allerede startet, stopp først");
+    void startPollerThread() {
+        synchronized (lifecycleLock) {
+            if (pollingServiceScheduledFutures != null) {
+                throw new IllegalStateException("Service allerede startet, stopp først");
+            }
+            var ps = pollingService.get();
+            if (ps == null) {
+                ps = Executors.newSingleThreadScheduledExecutor(new NamedThreadFactory(threadPoolNamePrefix + "-poller", false));
+                pollingService.set(ps);
+            }
+            // Randomiser initialDelay siden alle pods (minst 2) starter med 15-45s mellomrom.
+            var moveToDoneInitialDelaySecs = ThreadLocalRandom.current().nextLong(60, 600);
+            var taskMonitorInitialDelaySecs = ThreadLocalRandom.current().nextLong(180, 540);
+            this.pollingServiceScheduledFutures = List.of(
+                ps.scheduleWithFixedDelay(new PollAvailableTasks(), delayBetweenPollingMillis / 2, delayBetweenPollingMillis,
+                    TimeUnit.MILLISECONDS),
+                ps.scheduleWithFixedDelay(new MoveToDonePartition(), moveToDoneInitialDelaySecs, 300, TimeUnit.SECONDS),
+                ps.scheduleWithFixedDelay(new UpdateTaskMonitor(), taskMonitorInitialDelaySecs, 300, TimeUnit.SECONDS));
         }
-        if (pollingService == null) {
-            this.pollingService = Executors
-                .newSingleThreadScheduledExecutor(new NamedThreadFactory(threadPoolNamePrefix + "-poller", false));
-        }
-        // Randomiser initialDelay siden alle pods (minst 2) starter med 15-45s mellomrom.
-        var moveToDoneInitialDelaySecs = ThreadLocalRandom.current().nextLong(60, 600);
-        var taskMonitorInitialDelaySecs = ThreadLocalRandom.current().nextLong(180, 540);
-        this.pollingServiceScheduledFutures = List.of(
-            pollingService.scheduleWithFixedDelay(new PollAvailableTasks(), delayBetweenPollingMillis / 2, delayBetweenPollingMillis,
-                TimeUnit.MILLISECONDS),
-            pollingService.scheduleWithFixedDelay(new MoveToDonePartition(), moveToDoneInitialDelaySecs, 300, TimeUnit.SECONDS),
-            pollingService.scheduleWithFixedDelay(new UpdateTaskMonitor(), taskMonitorInitialDelaySecs, 300, TimeUnit.SECONDS));
     }
 
-    synchronized void startTaskThreads() {
-        if (runTaskService != null) {
-            throw new IllegalStateException("Service allerede startet, stopp først");
+    void startTaskThreads() {
+        synchronized (lifecycleLock) {
+            if (runTaskService.get() != null) {
+                throw new IllegalStateException("Service allerede startet, stopp først");
+            }
+            runTaskService.set(new IdentExecutorService());
         }
-        this.runTaskService = new IdentExecutorService();
     }
 
     interface ReadTaskFunksjon extends Function<ProsessTaskEntitet, IdentRunnable> {
@@ -258,7 +314,7 @@ public class TaskManager implements Controllable {
      * Poller for tasks og logger jevnlig om det ikke er ledig kapasitet (i
      * in-memory queue) eller ingen tasks funnet (i db).
      */
-    protected synchronized List<IdentRunnable> pollForAvailableTasks() {
+    List<IdentRunnable> pollForAvailableTasks() {
 
         var rts = getRunTaskService();
         if (rts == null) {
@@ -325,32 +381,14 @@ public class TaskManager implements Controllable {
         return tasksEntiteter.stream().map(readTaskFunksjon).collect(Collectors.toList());
     }
 
-    synchronized TaskManagerRepositoryImpl getTransactionManagerRepository() {
+    TaskManagerRepositoryImpl getTransactionManagerRepository() {
         return taskManagerRepository;
     }
 
     /**
      * Poll database table for tasks to run. Handled in a single thread.
      */
-    protected class PollAvailableTasks implements Callable<Integer>, Runnable {
-
-        private final class PollInNewTransaction extends TransactionHandler<List<IdentRunnable>> {
-
-            List<IdentRunnable> doWork() throws Exception {
-
-                var entityManager = getTransactionManagerRepository().getEntityManager();
-                try {
-                    return super.apply(entityManager);
-                } finally {
-                    getTransactionManagerRepository().destroyEntityManager();
-                }
-            }
-
-            @Override
-            protected List<IdentRunnable> doWork(EntityManager entityManager) {
-                return pollForAvailableTasks();
-            }
-        }
+    class PollAvailableTasks implements Callable<Integer>, Runnable {
 
         /**
          * simple backoff interval in seconds per round to account for transient
@@ -365,7 +403,7 @@ public class TaskManager implements Controllable {
         @Override
         public Integer call() {
             return OtelUtil.wrapper().span("POLL_TASKS", spanBuilder -> spanBuilder.setSpanKind(SpanKind.INTERNAL).setNoParent(),
-                    () -> RequestContextHandler.doWithRequestContext(this::doPollingWithEntityManager));
+                    this::doPollingWithEntityManager);
         }
 
         public Integer doPollingWithEntityManager() {
@@ -373,7 +411,7 @@ public class TaskManager implements Controllable {
                 if (backoffRound.get() > 0) {
                     TimeUnit.SECONDS.sleep(getBackoffIntervalSeconds());
                 }
-                var availableTasks = new PollInNewTransaction().doWork();
+                var availableTasks = pollForAvailableTasks();
 
                 // dispatch etter commit
                 dispatchTasks(availableTasks);
@@ -448,28 +486,32 @@ public class TaskManager implements Controllable {
     }
 
     /**
-     * Kjører en polling runde (async)
+     * Kjører en polling runde (async), slått sammen slik at flere samtidige fullførte tasks kun gir én ekstra poll.
      */
     void doSinglePollingAsync() {
         var ps = getPollingService();
-        if (ps != null && !ps.isShutdown()) {
+        if (ps != null && !ps.isShutdown() && pollPending.compareAndSet(false, true)) {
             try {
-                ps.submit(new PollAvailableTasks(), Boolean.TRUE);
+                ps.execute(() -> {
+                    pollPending.set(false);
+                    new PollAvailableTasks().run();
+                });
             } catch (RejectedExecutionException _) {
+                pollPending.set(false);
                 // ignoreres under shutdown
             }
-        } // else - ignoreres hvis ikke startet eller stoppet
+        } // else - ignoreres hvis ikke startet, stoppet, eller poll allerede er planlagt
     }
 
-    private synchronized ScheduledExecutorService getPollingService() {
-        return pollingService;
+    private ScheduledExecutorService getPollingService() {
+        return pollingService.get();
     }
 
     /**
      * For testing.
      */
-    synchronized IdentExecutorService getRunTaskService() {
-        return runTaskService;
+    IdentExecutorService getRunTaskService() {
+        return runTaskService.get();
     }
 
     private static int getSystemPropertyWithLowerBoundry(String key, int defaultValue, int lowerBoundry) {
@@ -479,56 +521,21 @@ public class TaskManager implements Controllable {
         return Math.max(systemPropertyValue, lowerBoundry);
     }
 
-    private static long getSystemPropertyWithLowerBoundry(String key, long defaultValue, long lowerBoundry) {
-        final var property = Optional.ofNullable(getenv(key.toUpperCase().replace(".", "_")))
-            .orElseGet(() -> System.getProperty(key, String.valueOf(defaultValue)));
-        final var systemPropertyValue = Long.parseLong(property);
-        return Math.max(systemPropertyValue, lowerBoundry);
-    }
-
     /**
      * Flytter fra KJOERT til FERDIG status i en separat tråd/transaksjon.
      */
     class MoveToDonePartition implements Runnable {
 
-        /**
-         * splittet fra for å kjøre i {@link TransactionHandler}.
-         */
-        private final class DoInNewTransaction extends TransactionHandler<Integer> {
-
-            Integer doWork() throws Exception {
-                var entityManager = getTransactionManagerRepository().getEntityManager();
-                try {
-                    return super.apply(entityManager);
-                } finally {
-                    getTransactionManagerRepository().destroyEntityManager();
-                }
-            }
-
-            @Override
-            protected Integer doWork(EntityManager entityManager) throws Exception {
-                getTransactionManagerRepository().moveToDonePartition();
-                return 0;
-            }
-        }
-
-        /**
-         * splittet fra {@link #run()} for å kjøre med ActivateRequestContext.
-         */
-        public Integer doWithContext() {
-            try {
-                return new DoInNewTransaction().doWork();
-            } catch (Throwable t) {
-                // logg, ikke rethrow feil her da det dreper trådene
-                LOG.error("Kunne ikke flytte KJOERT tasks til FERDIG partisjoner", t);
-            }
-            return 1;
-        }
-
         @Override
         public void run() {
-            OtelUtil.wrapper().span("MoveToDonePartition", spanBuilder -> spanBuilder.setSpanKind(SpanKind.INTERNAL).setNoParent(),
-                () -> RequestContextHandler.doWithRequestContext(this::doWithContext));
+            OtelUtil.wrapper().span("MoveToDonePartition", spanBuilder -> spanBuilder.setSpanKind(SpanKind.INTERNAL).setNoParent(), () -> {
+                try {
+                    getTransactionManagerRepository().moveToDonePartition();
+                } catch (Throwable t) {
+                    // logg, ikke rethrow feil her da det dreper trådene
+                    LOG.error("Kunne ikke flytte KJOERT tasks til FERDIG partisjoner", t);
+                }
+            });
         }
     }
 
@@ -537,46 +544,18 @@ public class TaskManager implements Controllable {
      */
     class UpdateTaskMonitor implements Runnable {
 
-        /**
-         * splittet fra for å kjøre i {@link TransactionHandler}.
-         */
-        private final class DoInNewTransaction extends TransactionHandler<Integer> {
-
-            Integer doWork() throws Exception {
-                var entityManager = getTransactionManagerRepository().getEntityManager();
-                try {
-                    return super.apply(entityManager);
-                } finally {
-                    getTransactionManagerRepository().destroyEntityManager();
-                }
-            }
-
-            @Override
-            protected Integer doWork(EntityManager entityManager) throws Exception {
-                var counts = getTransactionManagerRepository().countTasksForStatus(TaskMonitor.monitoredStatuses());
-                TaskMonitor.monitoredStatuses()
-                    .forEach(s -> TaskMonitor.setStatusCount(s, Optional.ofNullable(counts.get(s)).orElse(0)));
-                return counts.entrySet().size();
-            }
-        }
-
-        /**
-         * splittet fra {@link #run()} for å kjøre med ActivateRequestContext.
-         */
-        public Integer doWithContext() {
-            try {
-                return new DoInNewTransaction().doWork();
-            } catch (Throwable t) {
-                // logg, ikke rethrow feil her da det dreper trådene
-                LOG.error("Kunne ikke telle tasks pr status", t);
-            }
-            return 1;
-        }
-
         @Override
         public void run() {
-            OtelUtil.wrapper().span("UpdateTaskMonitor", spanBuilder -> spanBuilder.setSpanKind(SpanKind.INTERNAL),
-                () -> RequestContextHandler.doWithRequestContext(this::doWithContext));
+            OtelUtil.wrapper().span("UpdateTaskMonitor", spanBuilder -> spanBuilder.setSpanKind(SpanKind.INTERNAL), () -> {
+                try {
+                    var counts = getTransactionManagerRepository().countTasksForStatus(TaskMonitor.monitoredStatuses());
+                    TaskMonitor.monitoredStatuses()
+                        .forEach(s -> TaskMonitor.setStatusCount(s, Optional.ofNullable(counts.get(s)).orElse(0)));
+                } catch (Throwable t) {
+                    // logg, ikke rethrow feil her da det dreper trådene
+                    LOG.error("Kunne ikke telle tasks pr status", t);
+                }
+            });
         }
     }
 

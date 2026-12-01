@@ -51,24 +51,14 @@ public class TaskManagerRepositoryImpl {
     private static final String JVM_UNIQUE_PROCESS_NAME = ManagementFactory.getRuntimeMXBean().getName();
 
     private final EntityManager entityManager;
-    private final Instance<EntityManager> entityManagers;
 
     public TaskManagerRepositoryImpl(EntityManager entityManager) {
         this.entityManager = Objects.requireNonNull(entityManager, "entityManager");
-        this.entityManagers = null;
     }
 
     @Inject
     public TaskManagerRepositoryImpl(@Any Instance<EntityManager> entityManager) {
         this.entityManager = entityManager.get();
-        this.entityManagers = entityManager;
-    }
-
-    /** Fjerner request-scoped EntityManager fra konteksten slik at neste transaksjon får en ny. No-op uten CDI. */
-    void destroyEntityManager() {
-        if (entityManagers != null) {
-            entityManagers.destroy(entityManager);
-        }
     }
 
     EntityManager getEntityManager() {
@@ -187,6 +177,8 @@ public class TaskManagerRepositoryImpl {
      * Markere tasks om er kjørt FERDIG. Dette har som konsekvens at det flytter
      * tasks fra default partisjon til FERDIG partisjoner.
      */
+    @ActivateRequestContext
+    @Transactional
     void moveToDonePartition() {
         var updateSql = "update PROSESS_TASK set status = 'FERDIG' WHERE status='KJOERT'";
 
@@ -220,8 +212,10 @@ public class TaskManagerRepositoryImpl {
      * vi laster mer fra databasen. Sikrer at flere pollere kan opere samtidig og
      * uavhengig av hverandre.
      */
+    @ActivateRequestContext
+    @Transactional
     @SuppressWarnings({ "resource" })
-    List<ProsessTaskEntitet> pollNesteScrollingUpdate(int numberOfTasks, long waitTimeBeforeNextPollingAttemptSecs, Set<Long> skipIds) {
+    List<ProsessTaskEntitet> pollNesteScrollingUpdate(int numberOfTasks, int waitTimeBeforeNextPollingAttemptSecs, Set<Long> skipIds) {
         var numberOfTasksStillToGo = numberOfTasks;
         List<ProsessTaskEntitet> tasksToRun = new ArrayList<>(numberOfTasks);
 
@@ -346,6 +340,8 @@ public class TaskManagerRepositoryImpl {
                 result.get("dbtz"), result.get("dbtid"), userTz, hibernateTz, result.get("inputtid"), result.get("inputtid2"), result.get("drift"));
     }
 
+    @ActivateRequestContext
+    @Transactional
     Map<ProsessTaskStatus, Integer> countTasksForStatus(Set<ProsessTaskStatus> statusSet) {
         var monitorer = statusSet.stream()
             .filter(ProsessTaskStatus::erIkkeKjørt)
