@@ -155,7 +155,7 @@ public class TaskManager implements Controllable {
      * - Worker-trådene: RunTask og FatalErrorTask er begge @Dependent med @ActivateRequestContext og @Transactional, slik at
      *   hver task-kjøring får sin egen isolerte EntityManager og transaksjon på worker-tråden.
      *
-     * Instance<RunTask> / Instance<FatalErrorTask> fungerer som trådsikre fabrikker (én ny instans per task-kjøring):
+     * Instance<RunTask> / Instance<FatalErrorTask> fungerer som trådsikre factory-metoder (én ny instans per task-kjøring):
      * - get() oppretter en ny @Dependent-instans knyttet til TaskManager. Uten eksplisitt destroy() lever den like lenge som
      *   @ApplicationScoped TaskManager (dvs. til JVM-en stopper) og lekker minne.
      * - TaskManagerRunnableTask MÅ derfor kalle destroy() i finally etter hver kjøring, slik at @PreDestroy og tilhørende
@@ -486,7 +486,7 @@ public class TaskManager implements Controllable {
     }
 
     /**
-     * Kjører en polling runde (async), koalesert slik at flere samtidige fullførte tasks kun gir én ekstra poll.
+     * Kjører en polling runde (async), slått sammen slik at flere samtidige fullførte tasks kun gir én ekstra poll.
      */
     void doSinglePollingAsync() {
         var ps = getPollingService();
