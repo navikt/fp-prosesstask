@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
@@ -25,10 +24,6 @@ import no.nav.vedtak.felles.prosesstask.api.TaskType;
 @ApplicationScoped
 public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
 
-    public static final String KAN_IKKE_RESTARTE_FERDIG_TASK_FEIL_ID = "PT-711948";
-    public static final String MAA_ANGI_NAVARENDE_STATUS_FEIL_ID = "PT-306456";
-    public static final String STATUS_IKKE_FEILET = "PT-507456";
-    public static final String UKJENT_TASK_FEIL_ID = "PT-752429";
     public static final String MANGLER_IMPL = "PT-492729";
 
     private static final Set<ProsessTaskStatus> AKTIVE_STATUS = Arrays.stream(ProsessTaskStatus.values())
@@ -126,40 +121,34 @@ public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
     }
 
     @Override
-    public void setProsessTaskFerdig(Long prosessTaskId, ProsessTaskStatus status) {
-        var taskData = prosessTaskRepository.hent(prosessTaskId);
-        if (!status.equals(taskData.getStatus())) {
-            throw new TekniskException(STATUS_IKKE_FEILET,
-                    String.format("Prosesstasken %s har ikke status %s og kan ikke settes FERDIG", prosessTaskId, status));
-        }
-        taskData.setStatus(ProsessTaskStatus.KJOERT);
-        taskData.setSisteFeil(null);
-        taskData.setSisteFeilKode(null);
-        prosessTaskRepository.lagre(taskData);
+    public void setProsessTaskFerdig(Long prosessTaskId) {
+        prosessTaskRepository.setProsessTaskFerdig(prosessTaskId);
     }
 
     @Override
-    public void flaggProsessTaskForRestart(Long prosessTaskId, ProsessTaskStatus oppgittStatus) {
-        var ptd = prosessTaskRepository.hent(prosessTaskId);
+    public void setProsessTaskKlar(Long prosessTaskId) {
+        prosessTaskRepository.setProsessTaskKlar(prosessTaskId);
+    }
 
-        if (ptd.getStatus().erKjørt()) {
-            throw new TekniskException(KAN_IKKE_RESTARTE_FERDIG_TASK_FEIL_ID,
-                String.format("Prosesstasken %s har allerede kjørt ferdig, og kan ikke kjøres på nytt", prosessTaskId));
+    @Override
+    public void venterHendelse(Long prosessTaskId, String hendelse) {
+        if (hendelse == null || hendelse.isBlank()) {
+            throw new IllegalArgumentException("Hendelse må være satt");
         }
-        if (!ProsessTaskStatus.KLAR.equals(ptd.getStatus()) && !ptd.getStatus().equals(oppgittStatus)) {
-            throw new TekniskException(MAA_ANGI_NAVARENDE_STATUS_FEIL_ID,
-                String.format("Prosesstasken %s har ikke status KLAR. For restart må nåværende status angis.", prosessTaskId));
-        }
+        prosessTaskRepository.venterHendelse(prosessTaskId, hendelse);
+    }
 
-        ptd.setStatus(ProsessTaskStatus.KLAR);
-        ptd.setNesteKjøringEtter(LocalDateTime.now());
-        ptd.setSisteFeilKode(null);
-        ptd.setSisteFeil(null);
-
-        if (ptd.getAntallFeiledeForsøk() > 0) {
-            ptd.setAntallFeiledeForsøk(ptd.getAntallFeiledeForsøk() - 1);
+    @Override
+    public void mottaHendelse(Long prosessTaskId, String hendelse, Properties properties) {
+        if (hendelse == null || hendelse.isBlank()) {
+            throw new IllegalArgumentException("Hendelse må være satt");
         }
-        prosessTaskRepository.lagre(ptd);
+        prosessTaskRepository.mottaHendelse(prosessTaskId, hendelse, properties);
+    }
+
+    @Override
+    public void setVentendeTaskFeilet(Long prosessTaskId, String feilmelding) {
+        prosessTaskRepository.setVentendeTaskFeilet(prosessTaskId, feilmelding);
     }
 
     @Override
@@ -181,24 +170,6 @@ public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
     @Override
     public void tømNestePartisjon() {
         prosessTaskRepository.tømNestePartisjon();
-    }
-
-    @Override
-    public void mottaHendelse(ProsessTaskData task, String hendelse, Properties properties) {
-        Objects.requireNonNull(task, "Mangler task");
-        var venterHendelse = task.getVentetHendelse();
-        if (!Objects.equals(ProsessTaskStatus.VENTER_SVAR, task.getStatus()) || venterHendelse.isEmpty()) {
-            throw new IllegalStateException("Uventet hendelse " + hendelse + " mottatt i tilstand " + task.getStatus());
-        }
-        if (!Objects.equals(venterHendelse.get(), hendelse)) {
-            throw new IllegalStateException("Uventet hendelse " + hendelse + " mottatt, venter hendelse " + venterHendelse.get());
-        }
-        task.setStatus(ProsessTaskStatus.KLAR);
-        task.setNesteKjøringEtter(LocalDateTime.now());
-        if (properties != null && !properties.isEmpty()) {
-            task.setProperties(properties);
-        }
-        prosessTaskRepository.lagre(task);
     }
 
 }

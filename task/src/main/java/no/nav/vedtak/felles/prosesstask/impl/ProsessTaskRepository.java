@@ -7,8 +7,10 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import org.hibernate.jpa.HibernateHints;
 import org.slf4j.Logger;
@@ -104,30 +106,50 @@ public class ProsessTaskRepository {
     }
 
     /**
-     * Lagre og returner id.
+     * Lagre ny task og returner id.
      */
     protected Long doLagreTask(ProsessTaskData task) {
         var callId = Optional.ofNullable(task.getPropertyValue(CallId.CALL_ID)).filter(c -> !c.isEmpty());
         if (callId.isEmpty()) {
             LOG.info("Lagrer prosesstask uten callId - taskType {}", task.taskType());
         }
-        ProsessTaskEntitet pte;
-        if (task.getId() != null) {
-            trackTaskLineage("latest", task);
-            pte = Optional.ofNullable(entityManager.find(ProsessTaskEntitet.class, task.getId()))
-                .orElseThrow(() -> new IllegalArgumentException("Finner ikke prosesstask med id " + task.getId()));
-            pte.kopierFraEksisterende(task);
-            pte.setSubjectProvider(subjectProvider);
-        } else {
-            trackTaskLineage("parent", task);
+        trackTaskLineage("parent", task);
 
-            pte = new ProsessTaskEntitet();
-            pte.kopierFraNy(task);
-            pte.setSubjectProvider(subjectProvider);
-            entityManager.persist(pte);
-            task.setId(pte.getId()); // oppdaterer input med Id slik at denne kan brukes
-        }
+        var pte = new ProsessTaskEntitet();
+        pte.kopierFraNy(task);
+        pte.setSubjectProvider(subjectProvider);
+        entityManager.persist(pte);
+        task.setId(pte.getId()); // oppdaterer input med Id slik at denne kan brukes (og ikke lagres på nytt)
         return pte.getId();
+    }
+
+    public void setProsessTaskFerdig(Long prosessTaskId) {
+        oppdater(prosessTaskId, ProsessTaskEntitet::settFerdig);
+    }
+
+    public void setProsessTaskKlar(Long prosessTaskId) {
+        oppdater(prosessTaskId, ProsessTaskEntitet::setKlar);
+    }
+
+    public void venterHendelse(Long prosessTaskId, String hendelse) {
+        oppdater(prosessTaskId, pte -> pte.venterPåHendelse(hendelse));
+    }
+
+    public void mottaHendelse(Long prosessTaskId, String hendelse, Properties properties) {
+        oppdater(prosessTaskId, pte -> pte.mottaHendelse(hendelse, properties));
+    }
+
+    public void setVentendeTaskFeilet(Long prosessTaskId, String feilmelding) {
+        oppdater(prosessTaskId, pte -> pte.settVenterFeilet(feilmelding));
+    }
+
+    private void oppdater(Long prosessTaskId, Consumer<ProsessTaskEntitet> oppdatering) {
+        Objects.requireNonNull(prosessTaskId, "prosessTaskId");
+        var pte = Optional.ofNullable(entityManager.find(ProsessTaskEntitet.class, prosessTaskId))
+            .orElseThrow(() -> new IllegalArgumentException("Finner ikke prosesstask med id " + prosessTaskId));
+        oppdatering.accept(pte);
+        pte.setSubjectProvider(subjectProvider);
+        entityManager.flush();
     }
 
     public Optional<ProsessTaskData> finn(Long id) {

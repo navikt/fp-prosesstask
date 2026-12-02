@@ -49,10 +49,11 @@ class ProsessTaskApplikasjonTjenesteTest {
     void skal_tvinge_restart_når_prosesstask_har_feilet_maks() {
         var taskId = 10L;
         var taskStatus = ProsessTaskStatus.FEILET;
+        when(tjenesteMock.hent(taskId)).thenReturn(lagMedStatusPlussParameters(Map.of()));
 
         var restartResultatDto = prosessTaskApplikasjonTjeneste.flaggProsessTaskForRestart(taskId, taskStatus);
 
-        verify(tjenesteMock).flaggProsessTaskForRestart(taskId, taskStatus);
+        verify(tjenesteMock).setProsessTaskKlar(taskId);
 
         assertThat(restartResultatDto.prosessTaskId()).isEqualTo(taskId);
         assertThat(restartResultatDto.prosessTaskStatus()).isEqualTo(ProsessTaskStatus.KLAR);
@@ -125,9 +126,10 @@ class ProsessTaskApplikasjonTjenesteTest {
     @Test
     void set_prosess_task_ferdig() {
         var prosessTaskId = 10L;
-        var status = ProsessTaskStatus.FERDIG;
+        var status = ProsessTaskStatus.KLAR;
+        when(tjenesteMock.hent(prosessTaskId)).thenReturn(lagMedStatus());
         prosessTaskApplikasjonTjeneste.setProsessTaskFerdig(prosessTaskId, status);
-        verify(tjenesteMock).setProsessTaskFerdig(prosessTaskId, status);
+        verify(tjenesteMock).setProsessTaskFerdig(prosessTaskId);
     }
 
     @Test

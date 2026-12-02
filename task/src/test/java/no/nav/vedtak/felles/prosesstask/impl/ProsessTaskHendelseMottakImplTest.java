@@ -1,11 +1,9 @@
 package no.nav.vedtak.felles.prosesstask.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Properties;
 
 import org.assertj.core.api.Assertions;
@@ -14,10 +12,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 import org.slf4j.LoggerFactory;
 
 import ch.qos.logback.classic.Logger;
@@ -25,30 +19,23 @@ import no.nav.vedtak.felles.prosesstask.JpaPostgresTestcontainerExtension;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskStatus;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskTjeneste;
+import no.nav.vedtak.felles.prosesstask.api.TaskType;
 import no.nav.vedtak.felles.testutilities.db.EntityManagerAwareTest;
 import no.nav.vedtak.log.util.MemoryAppender;
 
-@ExtendWith(MockitoExtension.class)
 @ExtendWith(JpaPostgresTestcontainerExtension.class)
-@MockitoSettings(strictness = Strictness.LENIENT)
 class ProsessTaskHendelseMottakImplTest extends EntityManagerAwareTest {
 
     private static final String HENDELSE_KEY = "ØKONOMI_OPPDRAG_KVITTERING";
+    private static final TaskType TASK_TYPE = new TaskType("hendelse.test");
 
     private MemoryAppender logSniffer = MemoryAppender.sniff(TaskManager.class);
 
     private ProsessTaskTjeneste prosessTaskTjeneste;
-
-    @Mock
     private ProsessTaskRepository repo;
-
-    @Mock
-    private ProsessTaskData taskSomVenterØkonomiKvittering;
-
-    @Mock
-    private ProsessTaskData taskSomIkkeVenter;
-
     private TaskManagerRepositoryImpl taskManagerRepo;
+    private Long ventendeTaskId;
+    private Long klarTaskId;
 
     @AfterEach
     void afterEach() {
@@ -58,41 +45,48 @@ class ProsessTaskHendelseMottakImplTest extends EntityManagerAwareTest {
 
     @BeforeEach
     void setUp() {
+        repo = new ProsessTaskRepository(getEntityManager(), null);
         taskManagerRepo = new TaskManagerRepositoryImpl(getEntityManager());
         prosessTaskTjeneste = new ProsessTaskTjenesteImpl(repo);
-        when(taskSomVenterØkonomiKvittering.getVentetHendelse()).thenReturn(Optional.of(HENDELSE_KEY));
-        when(taskSomIkkeVenter.getVentetHendelse()).thenReturn(Optional.empty());
+
+        var ventendeTask = ProsessTaskData.forTaskType(TASK_TYPE);
+        repo.lagre(ventendeTask);
+        prosessTaskTjeneste.venterHendelse(ventendeTask.getId(), HENDELSE_KEY);
+        ventendeTaskId = ventendeTask.getId();
+
+        var klarTask = ProsessTaskData.forTaskType(TASK_TYPE);
+        repo.lagre(klarTask);
+        klarTaskId = klarTask.getId();
+        repo.flushAndClear();
     }
 
     @Test
     void testMottaHendelseHappyDay() {
-        // Arrange
-        when(taskSomVenterØkonomiKvittering.getStatus()).thenReturn(ProsessTaskStatus.VENTER_SVAR);
-        // Act
-        prosessTaskTjeneste.mottaHendelse(taskSomVenterØkonomiKvittering, HENDELSE_KEY, new Properties());
-        // Assert
-        verify(taskSomVenterØkonomiKvittering).setStatus(ProsessTaskStatus.KLAR);
-        verify(repo).lagre(taskSomVenterØkonomiKvittering);
+        var props = new Properties();
+        props.setProperty("ekstra", "verdi");
+
+        prosessTaskTjeneste.mottaHendelse(ventendeTaskId, HENDELSE_KEY, props);
+        repo.flushAndClear();
+
+        var oppdatert = prosessTaskTjeneste.hent(ventendeTaskId);
+        assertThat(oppdatert.getStatus()).isEqualTo(ProsessTaskStatus.KLAR);
+        assertThat(oppdatert.getVentetHendelse()).contains(HENDELSE_KEY);
+        assertThat(oppdatert.getPropertyValue("ekstra")).isEqualTo("verdi");
     }
+
     @Test
     void testMottaHendelseUkjentTask() {
-        assertThrows(NullPointerException.class, () -> {
-            prosessTaskTjeneste.mottaHendelse(null, HENDELSE_KEY, null);
-        });
+        assertThrows(NullPointerException.class, () -> prosessTaskTjeneste.mottaHendelse(null, HENDELSE_KEY, null));
     }
 
     @Test
     void testMottaUventetHendelse() {
-        assertThrows(IllegalStateException.class, () -> {
-            prosessTaskTjeneste.mottaHendelse(taskSomVenterØkonomiKvittering, "UKJENT", null);
-        });
+        assertThrows(IllegalStateException.class, () -> prosessTaskTjeneste.mottaHendelse(ventendeTaskId, "UKJENT", null));
     }
 
     @Test
     void testMottaHendelseITaskSomIkkeVenter() {
-        assertThrows(IllegalStateException.class, () -> {
-            prosessTaskTjeneste.mottaHendelse(taskSomIkkeVenter, HENDELSE_KEY, null);
-        });
+        assertThrows(IllegalStateException.class, () -> prosessTaskTjeneste.mottaHendelse(klarTaskId, HENDELSE_KEY, null));
     }
 
     @Test

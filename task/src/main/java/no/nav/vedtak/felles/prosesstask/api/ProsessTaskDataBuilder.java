@@ -41,12 +41,6 @@ public class ProsessTaskDataBuilder {
         return this;
     }
 
-    public ProsessTaskDataBuilder medVenterHendelse(String hendelseKey) {
-        this.taskData.setStatus(ProsessTaskStatus.VENTER_SVAR);
-        this.taskData.setVentetHendelse(hendelseKey);
-        return this;
-    }
-
     public ProsessTaskDataBuilder medNesteKjøringEtter(LocalDateTime tidsstempel) {
         this.taskData.setNesteKjøringEtter(tidsstempel);
         return this;

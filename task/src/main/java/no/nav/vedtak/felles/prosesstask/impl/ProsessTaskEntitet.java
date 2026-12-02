@@ -37,6 +37,11 @@ import no.nav.vedtak.felles.prosesstask.api.TaskType;
 @Table(name = "PROSESS_TASK")
 public class ProsessTaskEntitet {
 
+    /*
+     * Reservert for tasks med status VENTER_SVAR
+     */
+    public static final String HENDELSE_PROPERTY = "hendelse";
+
     @Column(name = "feilede_forsoek")
     private Integer feiledeForsøk = 0;
 
@@ -235,27 +240,14 @@ public class ProsessTaskEntitet {
         return task;
     }
 
-    ProsessTaskEntitet kopierFraEksisterende(ProsessTaskInfo prosessTask) {
-        Objects.requireNonNull(prosessTask, "prosessTask");
-        Objects.requireNonNull(prosessTask.getId(), "prosessTask#id");
-
-        this.sisteFeilKode = prosessTask.getSisteFeilKode();
-        this.sisteFeilTekst = prosessTask.getSisteFeil();
-        this.feiledeForsøk = prosessTask.getAntallFeiledeForsøk();
-        this.sisteKjøring = prosessTask.getSistKjørt();
-        return kopierBasicFelter(prosessTask);
-    }
-
     ProsessTaskEntitet kopierFraNy(ProsessTaskInfo prosessTask) {
         Objects.requireNonNull(prosessTask, "prosessTask");
         if (prosessTask.getId() != null) {
-            throw new IllegalArgumentException("prosessTask#id må være null");
+            throw new IllegalArgumentException("PT-507456 Kan ikke lagre eksisterende prosesstask med id " + prosessTask.getId());
         }
-        return kopierBasicFelter(prosessTask);
-    }
-
-    private ProsessTaskEntitet kopierBasicFelter(ProsessTaskInfo prosessTask) {
-        this.id = prosessTask.getId();
+        if (prosessTask.getStatus() != ProsessTaskStatus.KLAR) {
+            throw new IllegalArgumentException("PT-507556 Ny prosesstask må ha status KLAR, var " + prosessTask.getStatus());
+        }
         this.taskType = prosessTask.taskType().value();
         this.nesteKjøringEtter = prosessTask.getNesteKjøringEtter();
         this.prioritet = prosessTask.getPriority();
@@ -270,9 +262,79 @@ public class ProsessTaskEntitet {
         return this;
     }
 
-    void setSisteFeil(String kode, String feilBeskrivelse) {
+    void settFerdig() {
+        if (this.status.erKjørt()) {
+            throw new IllegalStateException("Kan ikke sette allerede kjørt prosesstask til KJOERT, status=" + this.status);
+        }
+        this.status = ProsessTaskStatus.KJOERT;
+        setSisteFeil(null);
+    }
+
+    void setKlar() {
+        if (this.status.erKjørt()) {
+            throw new IllegalStateException("Kan ikke restarte allerede kjørt prosesstask, status=" + this.status);
+        }
+        this.status = ProsessTaskStatus.KLAR;
+        this.nesteKjøringEtter = LocalDateTime.now();
+        setSisteFeil(null);
+        if (getFeiledeForsøk() > 0) {
+            this.feiledeForsøk = getFeiledeForsøk() - 1;
+        }
+    }
+
+    void venterPåHendelse(String hendelse) {
+        if (this.status != ProsessTaskStatus.KLAR) {
+            throw new IllegalStateException("Kan bare sette KLAR prosesstask på vent, status=" + this.status);
+        }
+        var oppdaterteProps = copyOfProperties();
+        oppdaterteProps.setProperty(HENDELSE_PROPERTY, hendelse);
+        this.props = oppdaterteProps;
+        this.status = ProsessTaskStatus.VENTER_SVAR;
+    }
+
+    void mottaHendelse(String hendelse, Properties properties) {
+        var venterHendelse = getPropertyValue(HENDELSE_PROPERTY);
+        if (this.status != ProsessTaskStatus.VENTER_SVAR || venterHendelse == null) {
+            throw new IllegalStateException("Uventet hendelse " + hendelse + " mottatt i tilstand " + this.status);
+        }
+        if (!Objects.equals(venterHendelse, hendelse)) {
+            throw new IllegalStateException("Uventet hendelse " + hendelse + " mottatt, venter hendelse " + venterHendelse);
+        }
+        this.status = ProsessTaskStatus.KLAR;
+        this.nesteKjøringEtter = LocalDateTime.now();
+        if (properties != null && !properties.isEmpty()) {
+            var oppdaterteProps = copyOfProperties();
+            oppdaterteProps.putAll(properties);
+            this.props = oppdaterteProps;
+        }
+    }
+
+    void settVenterFeilet(String feilmelding) {
+        if (this.status != ProsessTaskStatus.VENTER_SVAR) {
+            throw new IllegalStateException("Kan bare sette VENTER_SVAR prosesstask til FEILET, status=" + this.status);
+        }
+        var oppdaterteProps = copyOfProperties();
+        oppdaterteProps.remove(HENDELSE_PROPERTY);
+        this.props = oppdaterteProps;
+        this.status = ProsessTaskStatus.FEILET;
+        this.feiledeForsøk = getFeiledeForsøk() + 1;
+        setSisteFeil(feilmelding);
+    }
+
+    // Kun for test
+    void setId(Long id) {
+        this.id = id;
+    }
+
+    private void setSisteFeil(String feilBeskrivelse) {
         this.sisteFeilTekst = feilBeskrivelse;
-        this.sisteFeilKode = kode;
+        this.sisteFeilKode = null;
+    }
+
+    private Properties copyOfProperties() {
+        var kopiert = new Properties();
+        kopiert.putAll(this.props);
+        return kopiert;
     }
 
     /**

@@ -135,12 +135,11 @@ class TaskManagerRekkefølgeITTest extends EntityManagerAwareTest {
     private void pollEnRundeVerifiserOgMarkerFeil(ProsessTaskData pt) {
         List<ProsessTaskData> neste = taskManagerRepo.pollNesteTestRekkefølge(now);
         assertThat(neste).containsExactly(pt);
-        pt.setStatus(ProsessTaskStatus.FEILET);
-        pt.setAntallFeiledeForsøk(1);
-        pt.setNesteKjøringEtter(null);
-        pt.setSistKjørt(LocalDateTime.now());
-
-        repo.lagre(pt);
+        var pte = getEntityManager().find(ProsessTaskEntitet.class, pt.getId());
+        pte.setStatus(ProsessTaskStatus.FEILET);
+        pte.setFeiledeForsøk(1);
+        pte.setNesteKjøringEtter(null);
+        pte.setSisteKjøring(LocalDateTime.now());
         repo.flushAndClear();
     }
 
@@ -149,10 +148,7 @@ class TaskManagerRekkefølgeITTest extends EntityManagerAwareTest {
         assertThat(neste).hasSize(tasks.length);
         assertThat(neste.stream().map(ProsessTaskData::taskType).toArray()).containsExactly(Arrays.stream(tasks).map(ProsessTaskData::taskType).toArray());
 
-        neste.forEach(pt -> {
-            pt.setStatus(ProsessTaskStatus.KJOERT);
-            repo.lagre(pt);
-        });
+        neste.forEach(pt -> repo.setProsessTaskFerdig(pt.getId()));
 
         repo.flushAndClear();
     }

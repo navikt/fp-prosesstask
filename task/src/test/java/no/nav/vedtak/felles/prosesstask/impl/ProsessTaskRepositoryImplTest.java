@@ -127,7 +127,6 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
     private ProsessTaskEntitet lagTestEntitet(ProsessTaskStatus status, LocalDateTime sistKjørt, TaskType taskType) {
         ProsessTaskData data = ProsessTaskData.forTaskType(taskType);
         data.setPayload("payload");
-        data.setStatus(status);
         data.setSisteKjøringServerProsess("prossess-123");
         data.setSisteFeilKode("feilkode-123");
         data.setSisteFeil("siste-feil");
@@ -143,8 +142,65 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
         }
 
         ProsessTaskEntitet pte = new ProsessTaskEntitet();
+        pte.kopierFraNy(data);
         pte.setOpprettetTid(LocalDateTime.now());
-        return pte.kopierFraNy(data);
+        pte.setStatus(status);
+        return pte;
+    }
+
+    @Test
+    void test_lagre_avviser_eksisterende_eller_feil_status() {
+        var eksisterende = prosessTaskRepository.finnAlle(List.of(ProsessTaskStatus.KLAR)).getFirst();
+        Assertions.assertThatThrownBy(() -> prosessTaskRepository.lagre(eksisterende))
+            .isInstanceOf(IllegalArgumentException.class);
+
+        var ikkeKlar = ProsessTaskData.forTaskType(TASK_TYPE);
+        ikkeKlar.setStatus(ProsessTaskStatus.FEILET);
+        Assertions.assertThatThrownBy(() -> prosessTaskRepository.lagre(ikkeKlar))
+            .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void test_tilstandsoverganger_og_invarianter() {
+        var task = ProsessTaskData.forTaskType(TASK_TYPE);
+        prosessTaskRepository.lagre(task);
+        flushAndClear();
+
+        // KLAR -> VENTER_SVAR -> FEILET (fjerner hendelse, øker feiledeForsøk, setter feilmelding)
+        prosessTaskRepository.venterHendelse(task.getId(), "TEST_HENDELSE");
+        flushAndClear();
+        var ventende = prosessTaskRepository.hent(task.getId());
+        Assertions.assertThat(ventende.getStatus()).isEqualTo(ProsessTaskStatus.VENTER_SVAR);
+        Assertions.assertThat(ventende.getVentetHendelse()).contains("TEST_HENDELSE");
+
+        prosessTaskRepository.setVentendeTaskFeilet(task.getId(), "Negativ kvittering");
+        flushAndClear();
+        var feilet = prosessTaskRepository.hent(task.getId());
+        Assertions.assertThat(feilet.getStatus()).isEqualTo(ProsessTaskStatus.FEILET);
+        Assertions.assertThat(feilet.getVentetHendelse()).isEmpty();
+        Assertions.assertThat(feilet.getSisteFeil()).isEqualTo("Negativ kvittering");
+        Assertions.assertThat(feilet.getAntallFeiledeForsøk()).isEqualTo(1);
+
+        // FEILET -> KLAR (flaggProsessTaskForRestart)
+        prosessTaskRepository.setProsessTaskKlar(task.getId());
+        flushAndClear();
+        var restartet = prosessTaskRepository.hent(task.getId());
+        Assertions.assertThat(restartet.getStatus()).isEqualTo(ProsessTaskStatus.KLAR);
+        Assertions.assertThat(restartet.getSisteFeil()).isNull();
+        Assertions.assertThat(restartet.getAntallFeiledeForsøk()).isZero();
+
+        // KLAR -> KJOERT (setProsessTaskFerdig), deretter kan den ikke gjenåpnes
+        prosessTaskRepository.setProsessTaskFerdig(task.getId());
+        flushAndClear();
+        Assertions.assertThat(prosessTaskRepository.hent(task.getId()).getStatus()).isEqualTo(ProsessTaskStatus.KJOERT);
+        Assertions.assertThatThrownBy(() -> prosessTaskRepository.setProsessTaskKlar(task.getId()))
+            .isInstanceOf(IllegalStateException.class);
+        Assertions.assertThatThrownBy(() -> prosessTaskRepository.venterHendelse(task.getId(), "H"))
+            .isInstanceOf(IllegalStateException.class);
+        Assertions.assertThatThrownBy(() -> prosessTaskRepository.setVentendeTaskFeilet(task.getId(), "feil"))
+            .isInstanceOf(IllegalStateException.class);
+        Assertions.assertThatThrownBy(() -> prosessTaskRepository.setProsessTaskFerdig(task.getId()))
+            .isInstanceOf(IllegalStateException.class);
     }
 
 }
