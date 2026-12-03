@@ -1,5 +1,6 @@
 package no.nav.vedtak.felles.prosesstask.impl;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -132,17 +133,16 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
         data.setSisteFeil("siste-feil");
         data.setAntallFeiledeForsøk(2);
         data.setBehandling("345", 2L);
-        data.setGruppe("gruppe");
+        data.setGlobalRekkefølge("gruppe");
         data.setNesteKjøringEtter(nesteKjøringEtter);
         data.setPrioritet(2);
-        data.setSekvens("123");
 
         if (sistKjørt != null) {
             data.setSistKjørt(sistKjørt);
         }
 
         ProsessTaskEntitet pte = new ProsessTaskEntitet();
-        pte.kopierFraNy(data);
+        pte.kopierFraNy(data, 10);
         pte.setOpprettetTid(LocalDateTime.now());
         pte.setStatus(status);
         return pte;
@@ -190,17 +190,45 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
         Assertions.assertThat(restartet.getAntallFeiledeForsøk()).isZero();
 
         // KLAR -> KJOERT (setProsessTaskFerdig), deretter kan den ikke gjenåpnes
-        prosessTaskRepository.setProsessTaskFerdig(task.getId());
+        var taskId = task.getId();
+        prosessTaskRepository.setProsessTaskFerdig(taskId);
         flushAndClear();
-        Assertions.assertThat(prosessTaskRepository.hent(task.getId()).getStatus()).isEqualTo(ProsessTaskStatus.KJOERT);
-        Assertions.assertThatThrownBy(() -> prosessTaskRepository.setProsessTaskKlar(task.getId()))
+        Assertions.assertThat(prosessTaskRepository.hent(taskId).getStatus()).isEqualTo(ProsessTaskStatus.KJOERT);
+        Assertions.assertThatThrownBy(() -> prosessTaskRepository.setProsessTaskKlar(taskId))
             .isInstanceOf(IllegalStateException.class);
-        Assertions.assertThatThrownBy(() -> prosessTaskRepository.venterHendelse(task.getId(), "H"))
+        Assertions.assertThatThrownBy(() -> prosessTaskRepository.venterHendelse(taskId, "H"))
             .isInstanceOf(IllegalStateException.class);
-        Assertions.assertThatThrownBy(() -> prosessTaskRepository.setVentendeTaskFeilet(task.getId(), "feil"))
+        Assertions.assertThatThrownBy(() -> prosessTaskRepository.setVentendeTaskFeilet(taskId, "feil"))
             .isInstanceOf(IllegalStateException.class);
-        Assertions.assertThatThrownBy(() -> prosessTaskRepository.setProsessTaskFerdig(task.getId()))
+        Assertions.assertThatThrownBy(() -> prosessTaskRepository.setProsessTaskFerdig(taskId))
             .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void test_sekvens_formatering_og_lesing() {
+        var nå = Instant.now().toEpochMilli();
+        var liten = ProsessTaskData.forTaskType(TASK_TYPE);
+        var stor = ProsessTaskData.forTaskType(TASK_TYPE);
+        stor.setGlobalRekkefølge("gruppe");
+        prosessTaskRepository.lagre(liten);
+        prosessTaskRepository.lagre(stor);
+        flushAndClear();
+
+        Assertions.assertThat(hentRawSekvens(liten.getId())).isEqualTo("01");
+        Assertions.assertThat(hentRawSekvens(stor.getId())).hasSameSizeAs(String.valueOf(nå * 10));
+
+        Assertions.assertThat(prosessTaskRepository.hent(liten.getId()).getSekvens()).isEqualTo(1L);
+        Assertions.assertThat(prosessTaskRepository.hent(stor.getId()).getSekvens()).isGreaterThanOrEqualTo(nå);
+        Assertions.assertThat(prosessTaskRepository.hent(stor.getId()).getSekvens()).isLessThanOrEqualTo(Instant.now().toEpochMilli());
+
+        // Legacy upaddet rad i DB leses som Long
+        Assertions.assertThat(ProsessTaskEntitet.parseSekvens("1")).isEqualTo(1L);
+    }
+
+    private String hentRawSekvens(Long id) {
+        return (String) getEntityManager().createNativeQuery("SELECT task_sekvens FROM prosess_task WHERE id = :id")
+            .setParameter("id", id)
+            .getSingleResult();
     }
 
 }

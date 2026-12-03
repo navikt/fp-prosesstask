@@ -30,7 +30,7 @@ class TaskManagerGenerateRunnableTasksITTest extends EntityManagerAwareTest {
     void skal_fange_PersistenceException_og_legge_til_errorCallback() {
         ProsessTaskData data = ProsessTaskData.forTaskType(new TaskType("hello.world"));
         ProsessTaskEntitet pte = new ProsessTaskEntitet();
-        pte.kopierFraNy(data);
+        pte.kopierFraNy(data, 3);
         pte.setId(99L);
 
         AtomicReference<Throwable> errorFuncException = new AtomicReference<>();

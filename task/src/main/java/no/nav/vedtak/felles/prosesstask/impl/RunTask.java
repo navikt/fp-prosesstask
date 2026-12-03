@@ -7,7 +7,6 @@ import java.sql.SQLRecoverableException;
 import java.sql.SQLTransientException;
 import java.time.LocalDateTime;
 import java.util.Objects;
-import java.util.UUID;
 
 import org.hibernate.exception.JDBCConnectionException;
 import org.slf4j.Logger;
@@ -25,7 +24,6 @@ import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import no.nav.vedtak.felles.jpa.savepoint.SavepointRolledbackException;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
-import no.nav.vedtak.felles.prosesstask.api.ProsessTaskDataBuilder;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskMidlertidigException;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskStatus;
 import no.nav.vedtak.felles.prosesstask.impl.cron.CronExpression;
@@ -220,15 +218,9 @@ public class RunTask {
         // regner ut neste kjøretid for tasks som kan repeteres (har CronExpression)
         void planleggNesteKjøring(ProsessTaskEntitet pte) {
             if (cronExpression != null) {
-                var gruppe = UUID.randomUUID().toString();
                 var now = LocalDateTime.now();
                 var nesteKjøring = cronExpression.nextLocalDateTimeAfter(now);
-                var data = ProsessTaskDataBuilder.forTaskType(pte.getTaskType())
-                        .medNesteKjøringEtter(nesteKjøring)
-                        .medProperties(pte.getProperties())
-                        .medGruppe(gruppe)
-                        .medSekvens(pte.getSekvens());
-                var nyPte = new ProsessTaskEntitet().kopierFraNy(data.build());
+                var nyPte = pte.kopierTilNyMedSenereKjøring(nesteKjøring);
 
                 getEntityManager().persist(nyPte);
                 getEntityManager().flush();
