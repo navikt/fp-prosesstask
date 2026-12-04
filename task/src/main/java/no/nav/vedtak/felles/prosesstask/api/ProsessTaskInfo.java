@@ -30,7 +30,7 @@ public interface ProsessTaskInfo {
      */
     String getGruppe();
 
-    String getSekvens();
+    Long getSekvens();
 
     int getPriority();
 

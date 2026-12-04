@@ -9,7 +9,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
-import java.util.UUID;
 import java.util.function.Consumer;
 
 import org.hibernate.jpa.HibernateHints;
@@ -77,26 +76,28 @@ public class ProsessTaskRepository {
     }
 
     public String lagre(ProsessTaskGruppe sammensattTask) {
-        String unikGruppeId = null;
-        for (var entry : sammensattTask.getTasks()) {
+        var tasks = sammensattTask.getTasks();
+        if (tasks.isEmpty()) {
+            return null;
+        }
+        var grupper = tasks.stream().map(ProsessTaskGruppe.Entry::task).map(ProsessTaskData::getGruppe).distinct().toList();
+        if (grupper.size() > 1) {
+            throw new IllegalArgumentException("Kan ikke lagre tasks med ulik gruppe i samme gruppe: " + grupper);
+        }
+        for (var entry : tasks) {
             var task = entry.task();
-
-            if (unikGruppeId == null && task.getGruppe() == null) {
-                // mangler et gruppenavn så la oss finne på et
-                unikGruppeId = UUID.randomUUID().toString();
-            }
             if (task.getGruppe() == null) {
-                // bevar eksisterende gruppenavn hvis satt, ellers bruk nytt
-                task.setGruppe(unikGruppeId);
+                throw new IllegalArgumentException("Task må ha gruppe for å lagres i gruppe " + task.taskType());
             }
-            // ta sekvens fra rekkefølge definert i gruppen
-            task.setSekvens(entry.sekvens());
+            if (task.getSekvens() == null) {
+                throw new IllegalArgumentException("Task må ha sekvens for å lagres i gruppe " + task.taskType());
+            }
             var id = doLagreTask(task);
             task.setId(id);
         }
 
         entityManager.flush();
-        return unikGruppeId;
+        return grupper.getFirst();
     }
 
     public String lagre(ProsessTaskData task) {

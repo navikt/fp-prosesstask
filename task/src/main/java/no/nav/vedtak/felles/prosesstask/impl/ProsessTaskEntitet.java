@@ -6,6 +6,7 @@ import java.io.StringWriter;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.UUID;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -164,8 +165,20 @@ public class ProsessTaskEntitet {
         return props.getProperty(key);
     }
 
-    public String getSekvens() {
-        return sekvens;
+    public Long getSekvens() {
+        return parseSekvens(sekvens);
+    }
+
+    static String formatSekvens(Long sekvens) {
+        if (sekvens == null) {
+            return null;
+        }
+        var formatString = sekvens < Integer.MAX_VALUE ? "%010d" : "%019d";
+        return formatString.formatted(sekvens);
+    }
+
+    static Long parseSekvens(String sekvens) {
+        return sekvens != null ? Long.valueOf(sekvens) : null;
     }
 
     public String getSisteFeilKode() {
@@ -256,10 +269,25 @@ public class ProsessTaskEntitet {
         this.props.putAll(prosessTask.getProperties());
         this.status = prosessTask.getStatus();
         this.gruppe = prosessTask.getGruppe();
-        this.sekvens = prosessTask.getSekvens();
+        this.sekvens = formatSekvens(prosessTask.getSekvens());
         this.payload = prosessTask.getPayloadAsString();
         this.opprettetTid = prosessTask.getOpprettetTid();
         return this;
+    }
+
+    ProsessTaskEntitet kopierTilNyMedSenereKjøring(LocalDateTime nesteKjøringEtter) {
+        var ny = new ProsessTaskEntitet(getTaskType().value());
+        ny.nesteKjøringEtter = nesteKjøringEtter;
+        ny.prioritet = getPrioritet();
+
+        ny.props = new Properties();
+        ny.props.putAll(getProperties());
+        ny.status = getStatus();
+        ny.gruppe = UUID.randomUUID().toString();
+        ny.sekvens = sekvens;
+        ny.payload = getPayload();
+        ny.opprettetTid = LocalDateTime.now();
+        return ny;
     }
 
     void settFerdig() {

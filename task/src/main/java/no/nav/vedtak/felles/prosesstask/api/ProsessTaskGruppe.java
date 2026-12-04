@@ -1,28 +1,45 @@
 package no.nav.vedtak.felles.prosesstask.api;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 public class ProsessTaskGruppe {
 
-    private int sekvensNr;
+    private long sekvensNr;
     private final List<Entry> tasks = new ArrayList<>();
 
+    private final String gruppeNavn;
     private final Map<String, String> props = new HashMap<>();
 
+    private ProsessTaskGruppe(String gruppeNavn) {
+        Objects.requireNonNull(gruppeNavn, "gruppeNavn");
+        this.gruppeNavn = gruppeNavn;
+    }
+
     public ProsessTaskGruppe() {
-        // empty gruppe
+        this(UUID.randomUUID().toString());
     }
 
     public ProsessTaskGruppe(ProsessTaskData data) {
+        this(data.getGruppe() != null ? data.getGruppe() : UUID.randomUUID().toString());
         // behold sekvens hvis satt fra før, ellers sett til 1
-        String sekvens = data.getSekvens() != null ? data.getSekvens() : Integer.toString(++sekvensNr);
-        tasks.add(new Entry(sekvens, data));
+        sekvensNr = data.getSekvens() != null ? data.getSekvens() : ++sekvensNr;
+        leggTil(data);
+    }
+
+    // For tilfelle med ordning over en nøkkel som fx saksnummer, behandlingUuid, etc.
+    public static ProsessTaskGruppe forGlobalRekkefølge(String nøkkel) {
+        Objects.requireNonNull(nøkkel, "nøkkel");
+        var gruppe = new ProsessTaskGruppe(nøkkel);
+        gruppe.sekvensNr = Instant.now().toEpochMilli();
+        return gruppe;
     }
 
     public List<Entry> getTasks() {
@@ -53,9 +70,11 @@ public class ProsessTaskGruppe {
 
     private void leggTil(ProsessTaskData pt) {
         // kopier ned props til tasks siden de lagrer dette.
-        props.entrySet().stream().forEach(e -> pt.setProperty(e.getKey(), e.getValue()));
+        props.forEach(pt::setProperty);
+        pt.setGruppe(gruppeNavn);
+        pt.setSekvens(sekvensNr);
 
-        tasks.add(new Entry(Integer.toString(sekvensNr), pt));
+        tasks.add(new Entry(sekvensNr, pt));
     }
 
     public ProsessTaskGruppe addNesteParallell(Collection<ProsessTaskData> prosessTasks) {
@@ -66,7 +85,7 @@ public class ProsessTaskGruppe {
         return this;
     }
 
-    public static record Entry(String sekvens, ProsessTaskData task) {}
+    public static record Entry(Long sekvens, ProsessTaskData task) {}
 
     // FagsakId med inntil videre pga FagsakProsessTask i enkelte apps
     public void setBehandling(String saksnummer, Long behandlingId) {

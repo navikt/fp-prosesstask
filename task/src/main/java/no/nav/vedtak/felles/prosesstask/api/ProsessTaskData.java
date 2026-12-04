@@ -1,5 +1,6 @@
 package no.nav.vedtak.felles.prosesstask.api;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
@@ -26,7 +27,7 @@ public class ProsessTaskData implements ProsessTaskInfo {
     private LocalDateTime nesteKjøringEtter = LocalDateTime.now();
     private String payload;
     private int prioritet = 1;
-    private String sekvens;
+    private Long sekvens;
     private String sisteFeil;
     private String sisteFeilKode;
     private String sisteKjøringServerProsess;
@@ -75,17 +76,38 @@ public class ProsessTaskData implements ProsessTaskInfo {
         return gruppe;
     }
 
-    /**
-     * Trengs normalt ikke settes.
-     * <p>
-     * Hvis settes, bør være globalt unik for tasker som henger sammen (eks. kan settes til
-     * behandlingId, saksnummer - da vil alle prosess tasks på disse kjøres sekvensielt), men ikke ellers.
-     * <p>
-     * En spesiell pattern er å sette null første gang, for deretter få tildelt en gruppe og deretter bruke samme gruppe
-     * om igjen på flere tasker.
-     */
-    public void setGruppe(String gruppe) {
+    void setGruppe(String gruppe) {
         this.gruppe = gruppe;
+    }
+
+    // Normal-tilfelle som ikke trengs settes - velges av systemet dersom ikke satt.
+    public void setGruppeRekkefølge() {
+        this.gruppe = UUID.randomUUID().toString();
+        this.sekvens = 1L;
+    }
+
+    // Pattern: Spawning av sub-tasks
+    public void setSammeGruppeSammeSekvens(ProsessTaskInfo task) {
+        this.gruppe = task.getGruppe();
+        this.sekvens = task.getSekvens();
+    }
+
+    // Pattern: Utvider gruppe dynamisk
+    public void setSammeGruppeNesteSekvens(ProsessTaskInfo task) {
+        this.gruppe = task.getGruppe();
+        this.sekvens = task.getSekvens() + 1;
+    }
+
+    // For tilfelle med sekvensiell ordning over en nøkkel som fx saksnummer, behandlingUuid, etc.
+    public void setGlobalRekkefølge(String nøkkel) {
+        this.gruppe = nøkkel;
+        this.sekvens = Instant.now().toEpochMilli();
+    }
+
+    // For tilfelle uten rekkefølge. Eksempel er repeterende batches eller uavhengige migreringer.
+    public void setUtenRekkefølge(TaskType taskType) {
+        this.gruppe = taskType.value();
+        this.sekvens = 1L;
     }
 
     @Override
@@ -140,19 +162,14 @@ public class ProsessTaskData implements ProsessTaskInfo {
     }
 
     @Override
-    public String getSekvens() {
+    public Long getSekvens() {
         return sekvens;
     }
 
-    /**
-     * Trengs normalt ikke settes.
-     * <p>
-     * Vil defaulte til 1.
-     * <p>
-     * Kun interessant å sette dersom man oppretter flere tasker samtidig som man ønsker skal kjøres
-     * sekvensielt (i økende sekvens) eller parallelt(med samme sekvens nr). Dette kan mixes og matches.
-     */
-    public void setSekvens(String sekvens) {
+    void setSekvens(Long sekvens) {
+        if (sekvens != null && sekvens < 0) {
+            throw new IllegalArgumentException("Sekvens kan ikke være negativ: " + sekvens);
+        }
         this.sekvens = sekvens;
     }
 
@@ -215,20 +232,9 @@ public class ProsessTaskData implements ProsessTaskInfo {
         return Objects.hash(taskType, props);
     }
 
-    public ProsessTaskData medNesteKjøringEtter(LocalDateTime tidsstempel) {
-        this.nesteKjøringEtter = tidsstempel;
-        return this;
-    }
-
-    public ProsessTaskData medSekvens(String sekvens) {
-        this.sekvens = sekvens;
-        return this;
-    }
-
     /*
      * Hele denne seksjons flyttes til applikasjon så man kan mappe t/f lokale valueobjects
      */
-
     @Override
     public String getAktørId() {
         return getPropertyValue(CommonTaskProperties.AKTØR_ID);

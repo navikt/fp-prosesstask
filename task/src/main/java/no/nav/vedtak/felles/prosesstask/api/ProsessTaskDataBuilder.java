@@ -73,8 +73,13 @@ public class ProsessTaskDataBuilder {
         return this;
     }
 
-    public ProsessTaskDataBuilder medSekvens(String sekvens) {
+    public ProsessTaskDataBuilder medSekvens(Long sekvens) {
         this.taskData.setSekvens(sekvens);
+        return this;
+    }
+
+    public ProsessTaskDataBuilder medGlobalRekkefølge(String nøkkel) {
+        this.taskData.setGlobalRekkefølge(nøkkel);
         return this;
     }
 }
