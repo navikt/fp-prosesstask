@@ -215,7 +215,7 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
         flushAndClear();
 
         Assertions.assertThat(hentRawSekvens(liten.getId())).isEqualTo("0000000001");
-        Assertions.assertThat(hentRawSekvens(stor.getId()).length()).isEqualTo(19);
+        Assertions.assertThat(hentRawSekvens(stor.getId())).hasSize(19);
 
         Assertions.assertThat(prosessTaskRepository.hent(liten.getId()).getSekvens()).isEqualTo(1L);
         Assertions.assertThat(prosessTaskRepository.hent(stor.getId()).getSekvens()).isGreaterThanOrEqualTo(nå);
