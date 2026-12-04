@@ -84,8 +84,6 @@ public class ProsessTaskRepository {
         if (grupper.size() > 1) {
             throw new IllegalArgumentException("Kan ikke lagre tasks med ulik gruppe i samme gruppe: " + grupper);
         }
-        var maxSekvens = tasks.stream().map(ProsessTaskGruppe.Entry::task).map(ProsessTaskData::getSekvens).max(Long::compareTo).orElseThrow();
-        var formatBredde = String.valueOf(maxSekvens * 10).length();
         for (var entry : tasks) {
             var task = entry.task();
             if (task.getGruppe() == null) {
@@ -94,7 +92,7 @@ public class ProsessTaskRepository {
             if (task.getSekvens() == null) {
                 throw new IllegalArgumentException("Task må ha sekvens for å lagres i gruppe " + task.taskType());
             }
-            var id = doLagreTask(task, formatBredde);
+            var id = doLagreTask(task);
             task.setId(id);
         }
 
@@ -111,7 +109,7 @@ public class ProsessTaskRepository {
     /**
      * Lagre ny task og returner id.
      */
-    protected Long doLagreTask(ProsessTaskData task, int sekvensFormatBredde) {
+    protected Long doLagreTask(ProsessTaskData task) {
         var callId = Optional.ofNullable(task.getPropertyValue(CallId.CALL_ID)).filter(c -> !c.isEmpty());
         if (callId.isEmpty()) {
             LOG.info("Lagrer prosesstask uten callId - taskType {}", task.taskType());
@@ -119,7 +117,7 @@ public class ProsessTaskRepository {
         trackTaskLineage("parent", task);
 
         var pte = new ProsessTaskEntitet();
-        pte.kopierFraNy(task, sekvensFormatBredde);
+        pte.kopierFraNy(task);
         pte.setSubjectProvider(subjectProvider);
         entityManager.persist(pte);
         task.setId(pte.getId()); // oppdaterer input med Id slik at denne kan brukes (og ikke lagres på nytt)

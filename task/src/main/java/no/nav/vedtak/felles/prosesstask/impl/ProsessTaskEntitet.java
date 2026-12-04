@@ -169,12 +169,12 @@ public class ProsessTaskEntitet {
         return parseSekvens(sekvens);
     }
 
-    static String formatSekvens(Long sekvens, int sekvensFormatBredde) {
+    static String formatSekvens(Long sekvens) {
         if (sekvens == null) {
             return null;
         }
-        var format = "%0" + sekvensFormatBredde + "d";
-        return String.format(format, sekvens);
+        var formatString = sekvens < Integer.MAX_VALUE ? "%010d" : "%019d";
+        return formatString.formatted(sekvens);
     }
 
     static Long parseSekvens(String sekvens) {
@@ -253,7 +253,7 @@ public class ProsessTaskEntitet {
         return task;
     }
 
-    ProsessTaskEntitet kopierFraNy(ProsessTaskInfo prosessTask, int sekvensFormatBredde) {
+    ProsessTaskEntitet kopierFraNy(ProsessTaskInfo prosessTask) {
         Objects.requireNonNull(prosessTask, "prosessTask");
         if (prosessTask.getId() != null) {
             throw new IllegalArgumentException("PT-507456 Kan ikke lagre eksisterende prosesstask med id " + prosessTask.getId());
@@ -269,7 +269,7 @@ public class ProsessTaskEntitet {
         this.props.putAll(prosessTask.getProperties());
         this.status = prosessTask.getStatus();
         this.gruppe = prosessTask.getGruppe();
-        this.sekvens = formatSekvens(prosessTask.getSekvens(), sekvensFormatBredde);
+        this.sekvens = formatSekvens(prosessTask.getSekvens());
         this.payload = prosessTask.getPayloadAsString();
         this.opprettetTid = prosessTask.getOpprettetTid();
         return this;

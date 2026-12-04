@@ -142,7 +142,7 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
         }
 
         ProsessTaskEntitet pte = new ProsessTaskEntitet();
-        pte.kopierFraNy(data, 10);
+        pte.kopierFraNy(data);
         pte.setOpprettetTid(LocalDateTime.now());
         pte.setStatus(status);
         return pte;
@@ -214,8 +214,8 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
         prosessTaskRepository.lagre(stor);
         flushAndClear();
 
-        Assertions.assertThat(hentRawSekvens(liten.getId())).isEqualTo("01");
-        Assertions.assertThat(hentRawSekvens(stor.getId())).hasSameSizeAs(String.valueOf(nå * 10));
+        Assertions.assertThat(hentRawSekvens(liten.getId())).isEqualTo("0000000001");
+        Assertions.assertThat(hentRawSekvens(stor.getId()).length()).isEqualTo(19);
 
         Assertions.assertThat(prosessTaskRepository.hent(liten.getId()).getSekvens()).isEqualTo(1L);
         Assertions.assertThat(prosessTaskRepository.hent(stor.getId()).getSekvens()).isGreaterThanOrEqualTo(nå);
