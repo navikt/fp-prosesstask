@@ -14,16 +14,9 @@ public record TaskType(String value) {
         }
     }
 
+    // For å slippe en del omskriving
     public static TaskType forProsessTask(Class<? extends ProsessTaskHandler> clazz) {
-        return new TaskType(clazz.getAnnotation(ProsessTask.class).value());
+        return TaskAnnotering.forProsessTask(clazz).taskType();
     }
 
-    public static int prioritet(Class<? extends ProsessTaskHandler> clazz) {
-        return clazz.getAnnotation(ProsessTask.class).prioritet();
-    }
-
-    @Override
-    public String toString() {
-        return "TaskType{" + value + '}';
-    }
 }

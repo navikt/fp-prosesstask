@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import no.nav.vedtak.felles.prosesstask.JpaPostgresTestcontainerExtension;
 import no.nav.vedtak.felles.prosesstask.api.CommonTaskProperties;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
+import no.nav.vedtak.felles.prosesstask.api.ProsessTaskGruppe;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskStatus;
 import no.nav.vedtak.felles.prosesstask.api.TaskType;
 import no.nav.vedtak.felles.testutilities.db.EntityManagerAwareTest;
@@ -40,7 +41,7 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
     @Test
     void test_ingen_match_innenfor_et_kjøretidsintervall() {
         List<ProsessTaskStatus> statuser = Arrays.stream(ProsessTaskStatus.values()).filter(ProsessTaskStatus::erIkkeFerdig).toList();
-        List<ProsessTaskData> prosessTaskData = prosessTaskRepository.finnAlle(statuser);
+        List<ProsessTaskData> prosessTaskData = prosessTaskRepository.finnAktive(statuser);
 
         Assertions.assertThat(prosessTaskData).hasSize(5);
     }
@@ -49,7 +50,7 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
     void test_skal_finne_tasks_som_matcher_angitt_søk() {
 
         List<ProsessTaskStatus> statuser = List.of(ProsessTaskStatus.VENTER_SVAR);
-        List<ProsessTaskData> prosessTaskData = prosessTaskRepository.finnAlle(statuser);
+        List<ProsessTaskData> prosessTaskData = prosessTaskRepository.finnAktive(statuser);
 
         Assertions.assertThat(prosessTaskData).hasSize(1);
     }
@@ -150,7 +151,7 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
 
     @Test
     void test_lagre_avviser_eksisterende_eller_feil_status() {
-        var eksisterende = prosessTaskRepository.finnAlle(List.of(ProsessTaskStatus.KLAR)).getFirst();
+        var eksisterende = prosessTaskRepository.finnAktive(List.of(ProsessTaskStatus.KLAR)).getFirst();
         Assertions.assertThatThrownBy(() -> prosessTaskRepository.lagre(eksisterende))
             .isInstanceOf(IllegalArgumentException.class);
 
@@ -229,6 +230,59 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
         return (String) getEntityManager().createNativeQuery("SELECT task_sekvens FROM prosess_task WHERE id = :id")
             .setParameter("id", id)
             .getSingleResult();
+    }
+
+    @Test
+    void test_finn_korrelerte_aktive() {
+        var korrelertSingleton = ProsessTaskData.forTaskType(TASK_TYPE);
+        korrelertSingleton.setSaksnummer("123");
+        korrelertSingleton.setKorrelertGruppeRekkefølge("123");
+        prosessTaskRepository.lagre(korrelertSingleton);
+
+        var korrelertGruppe = ProsessTaskGruppe.forKorrelertGruppeRekkefølge("123")
+            .addNesteSekvensiell(ProsessTaskData.forTaskType(TASK_TYPE));
+        prosessTaskRepository.lagre(korrelertGruppe);
+
+        // Skal IKKE matche: prefiks-overlapp (1234) og ikke-korrelert med samme saksnummer
+        var annenSak = ProsessTaskData.forTaskType(TASK_TYPE);
+        annenSak.setSaksnummer("1234");
+        annenSak.setKorrelertGruppeRekkefølge("1234");
+        prosessTaskRepository.lagre(annenSak);
+
+        var ikkeKorrelert = ProsessTaskData.forTaskType(TASK_TYPE);
+        ikkeKorrelert.setSaksnummer("123");
+        prosessTaskRepository.lagre(ikkeKorrelert);
+
+        flushAndClear();
+
+        var aktive = List.of(ProsessTaskStatus.KLAR, ProsessTaskStatus.FEILET, ProsessTaskStatus.VENTER_SVAR);
+        var funnet123 = prosessTaskRepository.finnAktiveKorrelerte("123", aktive);
+        Assertions.assertThat(funnet123)
+            .extracting(ProsessTaskData::getId)
+            .containsExactlyInAnyOrder(korrelertSingleton.getId(), korrelertGruppe.getTasks().getFirst().task().getId());
+    }
+
+    @Test
+    void test_finn_alle_for_parameter_nøkkel_og_verdi() {
+        var match = ProsessTaskData.forTaskType(TASK_TYPE);
+        match.setProperty("eksternId", "123");
+        prosessTaskRepository.lagre(match);
+
+        var prefiksOverlapp = ProsessTaskData.forTaskType(TASK_TYPE);
+        prefiksOverlapp.setProperty("eksternId", "1234");
+        prosessTaskRepository.lagre(prefiksOverlapp);
+
+        var annenNøkkel = ProsessTaskData.forTaskType(TASK_TYPE);
+        annenNøkkel.setProperty("annenEksternId", "123");
+        prosessTaskRepository.lagre(annenNøkkel);
+
+        flushAndClear();
+
+        var aktive = List.of(ProsessTaskStatus.KLAR, ProsessTaskStatus.FEILET, ProsessTaskStatus.VENTER_SVAR);
+        var funnet = prosessTaskRepository.finnAktiveForProperty("eksternId", "123", aktive);
+        Assertions.assertThat(funnet)
+            .extracting(ProsessTaskData::getId)
+            .containsExactly(match.getId());
     }
 
 }

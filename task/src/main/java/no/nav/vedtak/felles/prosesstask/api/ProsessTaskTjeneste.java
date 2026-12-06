@@ -27,17 +27,19 @@ public interface ProsessTaskTjeneste {
     Optional<ProsessTaskData> finn(Long prosessTaskId);
     ProsessTaskData hent(Long prosessTaskId); // Exception hvis ikke funnet
 
-    List<ProsessTaskData> finnUferdigForGruppe(String gruppe);
-
-    List<ProsessTaskData> finnAlleMedParameterTekst(String tekst, LocalDate fom, LocalDate tom);
-
     // Søk på tasks som ikke er kjørt ferdig (FERDIG/KJOERT)
     List<ProsessTaskData> finnAktive();
-    List<ProsessTaskData> finnAktive(TaskType taskType);
-    List<ProsessTaskData> finnAktive(String saksnummer);
     List<ProsessTaskData> finnAktive(ProsessTaskStatus... status);
-    List<ProsessTaskData> finnAktive(TaskType taskType, ProsessTaskStatus... status);
-    List<ProsessTaskData> finnAktive(String saksnummer, ProsessTaskStatus... status);
+    List<ProsessTaskData> finnAktiveForGruppe(String gruppe);
+    List<ProsessTaskData> finnAktiveForTaskType(TaskType taskType);
+    List<ProsessTaskData> finnAktiveForTaskType(TaskType taskType, ProsessTaskStatus... status);
+    List<ProsessTaskData> finnAktiveForProperty(String nøkkel, String verdi);
+    List<ProsessTaskData> finnAktiveForProperty(String nøkkel, String verdi, ProsessTaskStatus... status);
+    List<ProsessTaskData> finnAktiveKorrelerte(String nøkkel);
+    List<ProsessTaskData> finnAktiveKorrelerte(String nøkkel, ProsessTaskStatus... status);
+
+    // Søk på tasks uansett status, men med property-tekst og tidsintervall. Bør kun brukes interaktivt.
+    List<ProsessTaskData> finnAlleMedParameterTekst(String tekst, LocalDate fom, LocalDate tom);
 
     /*
      * Metoder for status-tilstandshåndtering

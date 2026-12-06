@@ -24,7 +24,6 @@ import jakarta.persistence.CacheRetrieveMode;
 import jakarta.persistence.CacheStoreMode;
 import jakarta.persistence.EntityManager;
 import no.nav.vedtak.felles.prosesstask.api.CallId;
-import no.nav.vedtak.felles.prosesstask.api.CommonTaskProperties;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskGruppe;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskStatus;
@@ -163,7 +162,7 @@ public class ProsessTaskRepository {
         return finn(id).orElseThrow(() -> new IllegalArgumentException("Finner ikke prosesstask med id " + id));
     }
 
-    public List<ProsessTaskData> finnAlle(Collection<ProsessTaskStatus> statuses) {
+    public List<ProsessTaskData> finnAktive(Collection<ProsessTaskStatus> statuses) {
         if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
@@ -173,7 +172,7 @@ public class ProsessTaskRepository {
         return tilProsessTask(query.getResultList());
     }
 
-    public List<ProsessTaskData> finnAlle(TaskType taskType, Collection<ProsessTaskStatus> statuses) {
+    public List<ProsessTaskData> finnAktiveForTaskType(TaskType taskType, Collection<ProsessTaskStatus> statuses) {
         if (taskType == null) {
             throw new IllegalArgumentException("Ugyldig taskType: null");
         }
@@ -187,9 +186,12 @@ public class ProsessTaskRepository {
         return tilProsessTask(query.getResultList());
     }
 
-    public List<ProsessTaskData> finnAlle(String saksnummer, Collection<ProsessTaskStatus> statuses) {
-        if (saksnummer == null || saksnummer.isBlank() || !CommonTaskProperties.VALID_SAKSNUMMER.matcher(saksnummer).matches()) {
-            throw new IllegalArgumentException("Ugyldig saksnummer: " + saksnummer);
+    public List<ProsessTaskData> finnAktiveForProperty(String nøkkel, String verdi, Collection<ProsessTaskStatus> statuses) {
+        if (nøkkel == null || nøkkel.isBlank() || !ProsessTaskData.VALID_KEY_PATTERN.matcher(nøkkel).matches()) {
+            throw new IllegalArgumentException("Ugyldig nøkkel: " + nøkkel);
+        }
+        if (verdi == null || verdi.isBlank()) {
+            throw new IllegalArgumentException("Ugyldig verdi: " + verdi);
         }
         if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
@@ -199,18 +201,32 @@ public class ProsessTaskRepository {
         var query = entityManager
             .createNativeQuery("SELECT pt.* FROM PROSESS_TASK pt WHERE status in (:statuses) AND pt.task_parametere LIKE :likeSearch", ProsessTaskEntitet.class)
             .setParameter("statuses", statusNames)
-            .setParameter("likeSearch", "%" + CommonTaskProperties.SAKSNUMMER + "=" + saksnummer + "%")
+            .setParameter("likeSearch", "%" + nøkkel + "=" + verdi + "%")
             .setHint(HibernateHints.HINT_READ_ONLY, true);
 
         // Sjekker på likhet for å unngå ulik-lengde-match fra query - f.eks. 123 matcher 1234
         @SuppressWarnings("unchecked")
         List<ProsessTaskEntitet> resultList = ((List<ProsessTaskEntitet>) query.getResultList()).stream()
-            .filter(pt -> saksnummer.equals(pt.getPropertyValue(CommonTaskProperties.SAKSNUMMER)))
+            .filter(pt -> verdi.equals(pt.getPropertyValue(nøkkel)))
             .toList();
         return tilProsessTask(resultList);
     }
 
-    public List<ProsessTaskData> finnGruppeIkkeFerdig(String gruppe) {
+    public List<ProsessTaskData> finnAktiveKorrelerte(String nøkkel, Collection<ProsessTaskStatus> statuses) {
+        if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
+            throw new IllegalArgumentException("Ugyldig søk etter tasks");
+        }
+        var prefix = ProsessTaskGruppe.korrelasjonsPrefix(nøkkel) + "%";
+        var query = entityManager
+            .createQuery("select pt from ProsessTaskEntitet pt where pt.status in (:statuses) and pt.gruppe like :prefix",
+                ProsessTaskEntitet.class)
+            .setParameter("statuses", statuses)
+            .setParameter("prefix", prefix)
+            .setHint(HibernateHints.HINT_READ_ONLY, true);
+        return tilProsessTask(query.getResultList());
+    }
+
+    public List<ProsessTaskData> finnAktiveForGruppe(String gruppe) {
         if (gruppe == null) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }

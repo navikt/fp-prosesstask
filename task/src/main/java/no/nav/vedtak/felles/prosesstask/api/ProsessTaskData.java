@@ -17,22 +17,31 @@ import no.nav.vedtak.felles.prosesstask.impl.ProsessTaskEntitet;
  */
 public class ProsessTaskData implements ProsessTaskInfo {
 
-    public static final Pattern VALID_KEY_PATTERN = Pattern.compile("[a-zA-Z0-9_\\.]+$");
+    public static final Pattern VALID_KEY_PATTERN = Pattern.compile("^[a-zA-Z0-9_-]+(\\.[a-zA-Z0-9_-]+)*$");
 
-    private final Properties props = new Properties();
+    // Hovedegenskaper
     private final TaskType taskType;
-    private int antallFeiledeForsøk;
-    private String gruppe;
-    private Long id;
-    private LocalDateTime nesteKjøringEtter = LocalDateTime.now();
+    private final Properties props = new Properties();
     private String payload;
     private int prioritet = 1;
+
+    // Statusrelatert
+    private ProsessTaskStatus status = ProsessTaskStatus.KLAR;
+    private LocalDateTime nesteKjøringEtter = LocalDateTime.now();
+
+    // Gruppe og rekkefølge
+    private String gruppe;
     private Long sekvens;
+
+    // Kjøretidsdata
+    private int antallFeiledeForsøk;
     private String sisteFeil;
     private String sisteFeilKode;
     private String sisteKjøringServerProsess;
     private LocalDateTime sistKjørt;
-    private ProsessTaskStatus status = ProsessTaskStatus.KLAR;
+
+    // Internt - for lagrete tasks
+    private Long id;
     private LocalDateTime opprettetTid;
 
     ProsessTaskData(TaskType taskType) {
@@ -41,8 +50,12 @@ public class ProsessTaskData implements ProsessTaskInfo {
     }
 
     public static ProsessTaskData forProsessTask(Class<? extends ProsessTaskHandler> clazz) {
-        var prosessTaskData = new ProsessTaskData(TaskType.forProsessTask(clazz));
-        prosessTaskData.setPrioritet(TaskType.prioritet(clazz));
+        return forTaskAnnotering(TaskAnnotering.forProsessTask(clazz));
+    }
+
+    public static ProsessTaskData forTaskAnnotering(TaskAnnotering annotering) {
+        var prosessTaskData = new ProsessTaskData(annotering.taskType());
+        prosessTaskData.setPrioritet(annotering.prioritet());
         return prosessTaskData;
     }
 
@@ -83,7 +96,11 @@ public class ProsessTaskData implements ProsessTaskInfo {
     // Normal-tilfelle som ikke trengs settes - velges av systemet dersom ikke satt.
     public void setGruppeRekkefølge() {
         this.gruppe = UUID.randomUUID().toString();
-        this.sekvens = 1L;
+    }
+
+    // For tilfelle der man har behov for å finne korrelerte grupper.
+    public void setKorrelertGruppeRekkefølge(String nøkkel) {
+        this.gruppe = ProsessTaskGruppe.korrelertGruppeNavn(nøkkel);
     }
 
     // Pattern: Spawning av sub-tasks
@@ -95,7 +112,7 @@ public class ProsessTaskData implements ProsessTaskInfo {
     // Pattern: Utvider gruppe dynamisk
     public void setSammeGruppeNesteSekvens(ProsessTaskInfo task) {
         this.gruppe = task.getGruppe();
-        this.sekvens = task.getSekvens() + 1;
+        this.sekvens = Optional.ofNullable(task.getSekvens()).map(s -> s + 1).orElse(null);
     }
 
     // For tilfelle med sekvensiell ordning over en nøkkel som fx saksnummer, behandlingUuid, etc.
@@ -107,7 +124,6 @@ public class ProsessTaskData implements ProsessTaskInfo {
     // For tilfelle uten rekkefølge. Eksempel er repeterende batches eller uavhengige migreringer.
     public void setUtenRekkefølge(TaskType taskType) {
         this.gruppe = taskType.value();
-        this.sekvens = 1L;
     }
 
     @Override

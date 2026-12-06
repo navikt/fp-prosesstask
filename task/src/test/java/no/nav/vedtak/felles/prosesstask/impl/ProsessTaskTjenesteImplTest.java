@@ -20,6 +20,7 @@ import no.nav.vedtak.felles.prosesstask.api.ProsessTaskDataBuilder;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskGruppe;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskHandler;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskTjeneste;
+import no.nav.vedtak.felles.prosesstask.api.TaskAnnotering;
 import no.nav.vedtak.felles.prosesstask.api.TaskType;
 import no.nav.vedtak.felles.testutilities.cdi.CdiAwareExtension;
 
@@ -50,8 +51,9 @@ class ProsessTaskTjenesteImplTest {
     void skal_opprette_task() {
         var ptd = ProsessTaskDataBuilder.forProsessTask(DummyHandlerOpprett.class)
                 .build();
+        var annotering = TaskAnnotering.forProsessTask(DummyHandlerOpprett.class);
 
-        assertThat(ptd.getPriority()).isEqualTo(TaskType.prioritet(DummyHandlerOpprett.class));
+        assertThat(ptd.getPriority()).isEqualTo(annotering.prioritet());
 
         prosessTaskTjeneste.valider(ptd.taskType());
         prosessTaskTjeneste.lagre(ptd);
@@ -62,8 +64,8 @@ class ProsessTaskTjenesteImplTest {
         var dataTilPersistering = argumentCaptor.getValue();
 
         verify(prosessTaskRepositoryMock, times(1)).lagre(any(ProsessTaskGruppe.class));
-        assertThat(dataTilPersistering.getTasks().get(0).task().taskType()).isEqualTo(TaskType.forProsessTask(DummyHandlerOpprett.class));
-        assertThat(dataTilPersistering.getTasks().get(0).task().getPriority()).isEqualTo(TaskType.prioritet(DummyHandlerOpprett.class));
+        assertThat(dataTilPersistering.getTasks().get(0).task().taskType()).isEqualTo(annotering.taskType());
+        assertThat(dataTilPersistering.getTasks().get(0).task().getPriority()).isEqualTo(annotering.prioritet());
     }
 
     @Test

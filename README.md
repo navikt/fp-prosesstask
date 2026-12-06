@@ -40,7 +40,7 @@ handleren opprettes først ved bruk, og kun `@Dependent`-handlere destrueres ved
 	<dependency>
 		<groupId>no.nav.vedtak.prosesstask</groupId>
 		<artifactId>prosesstask-root</artifactId>
-		<version>3.0.1</version>
+		<version>6.0.1</version>
 		<scope>import</scope>
 		<type>pom</type>
 	</dependency>
@@ -55,10 +55,8 @@ Vanlig bruk. Krever at applikasjonen har en egen implementasjon av ProsessTaskDi
 	</dependency>
 ```
 
-### Legacy bruk
-Denne kommer med avhengighet til felles-kontekst, og setter kontekst  ved hver kjøring av task (i `KontekstCdiProsessTaskDispatcher`).
-
-
+### Bruk i foreldrepenger-applikasjoner
+Denne kommer med avhengighet til felles-kontekst, og setter loggkontekst ved hver kjøring av task (i `KontekstCdiProsessTaskDispatcher`).
 ```
 	<dependency>
 	    <groupId>no.nav.vedtak.prosesstask</groupId>
@@ -77,7 +75,7 @@ Eksempelkode for å definere en prosesstask som kan opprettes og så kjøres av 
 Prosesstasks som defineres må oppfylle følgende krav:
 * implementere ProsessTaskHandler og metoden doTask + eventuel custom retrylogikk
 * annoteres med @ProsessTask der value er påkrevd og må være samme tekst som brukes når det opprettes/lagres en task.
-* annoteres så den kan oppdages av CDI (Normalt ApplicationScoped eller Dependent)
+* annoteres så den kan oppdages av CDI (Normalt `ApplicationScoped` eller `Dependent`)
 
 Man kan gjerne legge på en annoterting @ProsessTaskDocumentation med beskrivelse av funksjon
 Dessuten kan @ProsessTask også inneholde  en cronExpression som angir et cron-uttrykk for kjeding og kjøring av neste instans og konfigurasjon av feilhåndteringen. 
@@ -109,10 +107,23 @@ public class BrukProsessTask {
 
 ## ProsesstaskGruppe - for Sekvensielle og Parallelle Prosesstasks
 
-En `ProsessTaskGruppe` definerer et sett med ProsessTask som skal kjøres sekvensielt/parallelt
-Det er mulig å definere en digraph av prosesstasks i en jafs. 
+En `ProsessTaskGruppe` definerer et sett med ProsessTask som skal kjøres sekvensielt/parallelt. Det blir opprettet en implisisitt gruppe ved lagring av enkelt-tasks.
+Gruppe-begrepet sammen med sekvens styrer hvordan tasks plukkes til kjøring: For hver gruppe velges tasks som har laveste sekvensnummer i gruppen; det velges ikke tasks med høyere sekvens før alle med laveste sekvensnummer er kjørt ferdig.
 
-Eksempel - task #1 kjøres først, deretter 4 ulike tasks  parallell(#2), så 2 tasks (#3) i parallell, til slutt kjøres #4.
+Vanlige bruksmønstre - må sees sammen med metoder i `ProsessTaskTjeneste`: 
+* Klart vanligst er enkelttask-grupper: Lagring av en nyopprettet task uten gruppe-angivelse vil gi en implisitt og isolert (unik) gruppe. 
+* Isolert gruppe med lokal rekkefølge av tasks som vist i eksempel nedenfor: Ved lagring tildeles en unik gruppe-id.
+* Delt gruppe med global rekkefølge over en nøkkel (f.eks. saksnummer): Nøkkel brukes som gruppe-id og det brukes en global task-sekvens basert på tidsstempel og lokal rekkefølge.
+* Delt gruppe uten rekkefølge for en `TaskType`: Brukes typisk for tidsstyrte tasks eller migreringer. Man bør unngå sekvensielle tasks i en slik gruppe.
+* Korrelert gruppe: Isolert gruppe som ovenfor med et korrelasjons-prefix for effektivt søk blant andre korrelerte grupper.
+
+Verdt å merke seg:
+* Hvis man oppretter en gruppe basert på en eksisterende, lagret task så vil gruppen arve gruppe og sekvens.
+* Global rekkefølge: Disse er sårbare for feil siden alle taks med lavere sekvens må være ferdig. Nyttig for hendelser som bør behandles i rekkfølge.
+* Være bevisst på blanding av isolerte og globale grupper og behov for koordinering av tasks som jobber på like data. Isolerte grupper kjører uavhengig.
+* OBS: hvis `nesteKjøringEtter` er et stykke fram i tid, så vil alle tasks i samme gruppe og høyere sekvensnummer vente.
+
+Eksempel task digraph - task #1 kjøres først, deretter 4 ulike tasks  parallell(#2), så 2 tasks (#3) i parallell, til slutt kjøres #4.
 ```
       #2a
        +
@@ -163,7 +174,7 @@ Dette benyttes til sporing for endring av prosesstasks.
 @ApplicationScoped
 public class MinSubjectProvider implements SubjectProvider{
 
-	public String getUserIdentity(){
+	public String getUserIdentity() {
 	    // return user identity fra container el.
 		return "navn.navnesen@nav.no";
 	}
@@ -180,7 +191,7 @@ public class MinTaskDispatcher implements ProsessTaskDispatcher {
 	public void dispatch(ProsessTaskData task) throws Exception {
 		
 		TaskType taskType = task.taskType();
-		switch(taskType.value()){
+		switch(taskType.value()) {
 			case "innhent.inntektsopplysninger.task":
 			    new InnhentInntektsOpplysningerTask().doRun(task.getAktørId());
 				return;
@@ -228,8 +239,8 @@ TaskManager startes f.eks. fra en WebListener
 1. Tasks polles fra database i rekkefølge de er definert (innenfor en gruppe)
 2. Kjøring av tasks foregår i en transaksjon, denne deles med andre database operasjoner som utføres i tasken, avgrenset av savepoints for bokføring (for feilhåndtering etc).
 3. En task gruppe kan definere både sekvensielle og parallelle tasks (se Bruk).
-4. Kun en maskin (jvm) vil kjøre en task til enhver tid. Dersom flere jvmer er satt opp fordeles tasks broderlig mellom dem.
-5. Ved polling har jvmen 30sekunder til å påstarte arbeid på tasken, etter det står andre jvmer fritt til å stjele denne.
+4. Kun en maskin (jvm) vil kjøre en task til enhver tid. Dersom flere jvmer er satt opp fordeles tasks jevnt mellom dem.
+5. Ved polling har jvmen 30 sekunder til å påstarte arbeid på tasken, etter det står andre jvmer fritt til å stjele denne.
 
 ## Non-funtionals
 
@@ -255,6 +266,8 @@ Tasks har en livssyklus av statuser
 * FERDIG - Task er ferdig og arkivert til partisjon
 * FEILET - Task har feilet etter maks antall forsøk og stopper videre kjøring i samme gruppe inntil den rekjøres (tilbake til KLAR) eller settes ferdig
 * VENTER_SVAR - en task kan settes på pause inntil den reaktiveres til KLAR av en hendelse. Kan kun settes ved kjøring
+
+Tasks kan være planlagt fram i tid og ha nesteKjøringEtter fra sekunder til måneder fram tid. Det er viktig å ta hensyn til kjøretidspunkt ved valg av gruppe-mekanisme.
 
 Det er ikke noe eget status for når tasken kjører, i dette øyeblikket vil det holdes en lås på raden til den er ferdig kjørt. Dette gjøres, som alternativ til egne statuser for kjøring, da det minimerer antall transaksjoner nødvendig, og unngår administrasjon og opprydding av tasks hvis de krasjer.
 

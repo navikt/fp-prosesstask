@@ -11,10 +11,10 @@ public class CommonTaskProperties {
      * Standard properties
      */
     public static final String AKTØR_ID = "aktoerId";
-    public static final String BEHANDLING_ID ="behandlingId";
+    public static final String BEHANDLING_ID = "behandlingId";
     public static final String BEHANDLING_UUID = "behandlingUuid";
     public static final String SAKSNUMMER = "saksnummer";
 
-    public static final Pattern VALID_SAKSNUMMER = Pattern.compile("^[a-zA-Z0-9][a-zA-Z0-9_:-]*$");
+    public static final Pattern VALID_SAKSNUMMER = Pattern.compile("^[a-zA-Z0-9][a-zA-Z0-9-]*$");
 
 }

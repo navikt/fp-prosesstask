@@ -13,13 +13,17 @@ public class ProsessTaskDataBuilder {
     private final ProsessTaskData taskData;
 
 
-    private ProsessTaskDataBuilder(TaskType taskType) {
-        this.taskData = new ProsessTaskData(taskType);
+    private ProsessTaskDataBuilder(ProsessTaskData taskData) {
+        this.taskData = taskData;
         this.taskData.setStatus(ProsessTaskStatus.KLAR);
     }
 
+    private ProsessTaskDataBuilder(TaskType taskType) {
+        this(new ProsessTaskData(taskType));
+    }
+
     public static ProsessTaskDataBuilder forProsessTask(Class<? extends ProsessTaskHandler> clazz) {
-        return new ProsessTaskDataBuilder(TaskType.forProsessTask(clazz)).medPrioritet(TaskType.prioritet(clazz));
+        return new ProsessTaskDataBuilder(ProsessTaskData.forProsessTask(clazz));
     }
 
     public static ProsessTaskDataBuilder forTaskType(TaskType taskType) {
