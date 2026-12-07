@@ -287,7 +287,7 @@ public class ProsessTaskData implements ProsessTaskInfo {
         setProperty(CommonTaskProperties.AKTØR_ID, id);
     }
 
-    protected void setBehandlingId(Long behandlingId) {
+    public void setBehandlingId(Long behandlingId) {
         Objects.requireNonNull(behandlingId, CommonTaskProperties.BEHANDLING_ID);
         setProperty(CommonTaskProperties.BEHANDLING_ID, behandlingId.toString());
     }
@@ -337,14 +337,18 @@ public class ProsessTaskData implements ProsessTaskInfo {
     }
 
     public void setProperty(String key, String value) {
-        if (!VALID_KEY_PATTERN.matcher(key).matches()) {
+        if (isInvalidKey(key)) {
             throw new IllegalArgumentException("Invalid key:" + key);
         }
         if (value == null) {
             this.props.remove(key);
         } else {
-            this.props.setProperty(key, value);
+            this.props.put(key, value);
         }
+    }
+
+    static boolean isInvalidKey(String key) {
+        return key == null ||  !VALID_KEY_PATTERN.matcher(key).matches();
     }
 
     @Override

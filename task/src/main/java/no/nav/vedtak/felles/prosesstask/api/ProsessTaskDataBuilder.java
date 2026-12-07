@@ -105,6 +105,11 @@ public class ProsessTaskDataBuilder {
         return this;
     }
 
+    public ProsessTaskDataBuilder medBehandlingId(Long behandlingId) {
+        this.taskData.setBehandlingId(behandlingId);
+        return this;
+    }
+
     public ProsessTaskDataBuilder medBehandling(String saksnummer, Long behandlingId) {
         this.taskData.setBehandling(saksnummer, behandlingId);
         return this;
