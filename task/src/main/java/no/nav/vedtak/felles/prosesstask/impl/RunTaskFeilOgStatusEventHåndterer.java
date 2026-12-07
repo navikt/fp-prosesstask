@@ -9,7 +9,6 @@ import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import no.nav.vedtak.felles.prosesstask.api.ProsessTaskFeil;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskStatus;
 
 /**
@@ -84,7 +83,7 @@ public class RunTaskFeilOgStatusEventHåndterer {
 
     protected static String getFeiltekstOgLoggEventueltHvisEndret(ProsessTaskEntitet pte, Feil feil, Throwable t, boolean erEndeligFeil) {
 
-        var taskFeil = ProsessTaskFeil.lagProsessTaskFeil(pte.tilProsessTask(), feil);
+        var taskFeil = ProsessTaskFeil.lagProsessTaskFeil(pte, feil);
 
         var feilkode = taskFeil.feilkode();
         String feiltekst;

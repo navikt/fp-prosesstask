@@ -152,6 +152,7 @@ public class ProsessTaskData implements ProsessTaskInfo {
 
     // For tilfelle med sekvensiell ordning over en nøkkel som fx saksnummer, behandlingUuid, etc.
     public void setGlobalRekkefølge(String nøkkel) {
+        Objects.requireNonNull(nøkkel, "nøkkel");
         this.gruppe = nøkkel;
         this.sekvens = Instant.now().toEpochMilli();
     }

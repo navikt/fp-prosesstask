@@ -163,7 +163,7 @@ public class ProsessTaskRepository {
     }
 
     public List<ProsessTaskData> finnAktive(Collection<ProsessTaskStatus> statuses) {
-        if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
+        if (statuses == null || statuses.isEmpty() || statuses.stream().anyMatch(ProsessTaskStatus::erKjørt)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
         var query = entityManager
@@ -176,7 +176,7 @@ public class ProsessTaskRepository {
         if (taskType == null) {
             throw new IllegalArgumentException("Ugyldig taskType: null");
         }
-        if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
+        if (statuses == null || statuses.isEmpty() || statuses.stream().anyMatch(ProsessTaskStatus::erKjørt)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
         var query = entityManager
@@ -193,7 +193,7 @@ public class ProsessTaskRepository {
         if (verdi == null || verdi.isBlank()) {
             throw new IllegalArgumentException("Ugyldig verdi: " + verdi);
         }
-        if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
+        if (statuses == null || statuses.isEmpty() || statuses.stream().anyMatch(ProsessTaskStatus::erKjørt)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
         var statusNames = statuses.stream().map(ProsessTaskStatus::getDbKode).toList();
@@ -213,7 +213,7 @@ public class ProsessTaskRepository {
     }
 
     public List<ProsessTaskData> finnAktiveKorrelerte(String nøkkel, Collection<ProsessTaskStatus> statuses) {
-        if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
+        if (statuses == null || statuses.isEmpty() || statuses.stream().anyMatch(ProsessTaskStatus::erKjørt)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
         var prefix = ProsessTaskGruppe.korrelasjonsPrefix(nøkkel) + "%";

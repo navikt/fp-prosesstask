@@ -1,4 +1,4 @@
-package no.nav.vedtak.felles.prosesstask.api;
+package no.nav.vedtak.felles.prosesstask.impl;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -6,7 +6,8 @@ import java.util.Optional;
 
 import no.nav.vedtak.exception.VLException;
 import no.nav.vedtak.felles.jpa.savepoint.SavepointRolledbackException;
-import no.nav.vedtak.felles.prosesstask.impl.Feil;
+import no.nav.vedtak.felles.prosesstask.api.CallId;
+import no.nav.vedtak.felles.prosesstask.api.ProsessTaskInfo;
 import no.nav.vedtak.mapper.json.DefaultJsonMapper;
 
 /**

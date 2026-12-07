@@ -270,7 +270,7 @@ public class ProsessTaskEntitet implements ProsessTaskInfo {
 
         ny.props = new Properties();
         ny.props.putAll(getProperties());
-        ny.status = getStatus();
+        ny.status = ProsessTaskStatus.KLAR;
         ny.gruppe = UUID.randomUUID().toString();
         ny.sekvens = sekvens;
         ny.payload = getPayloadAsString();

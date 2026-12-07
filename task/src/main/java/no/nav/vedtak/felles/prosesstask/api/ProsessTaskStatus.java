@@ -21,11 +21,7 @@ public enum ProsessTaskStatus {
         return this == FERDIG || this == KJOERT;
     }
 
-    public boolean erIkkeFerdig() {
-        return this != FERDIG;
-    }
-
     public boolean erIkkeKjørt() {
-        return this != FERDIG && this != KJOERT;
+        return !this.erKjørt();
     }
 }
