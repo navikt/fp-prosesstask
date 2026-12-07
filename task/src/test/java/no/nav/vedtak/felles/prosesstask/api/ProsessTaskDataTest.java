@@ -25,6 +25,7 @@ class ProsessTaskDataTest {
     private static class PrioritertTask implements ProsessTaskHandler {
         @Override
         public void doTask(ProsessTaskData prosessTaskData) {
+            // test
         }
     }
 
@@ -32,12 +33,14 @@ class ProsessTaskDataTest {
     private static class VanligTask implements ProsessTaskHandler {
         @Override
         public void doTask(ProsessTaskData prosessTaskData) {
+            // test
         }
     }
 
     private static class UannotertTask implements ProsessTaskHandler {
         @Override
         public void doTask(ProsessTaskData prosessTaskData) {
+            // test
         }
     }
 
@@ -78,7 +81,8 @@ class ProsessTaskDataTest {
         var vanligGruppe = new ProsessTaskGruppe(vanlig);
         assertThat(vanligGruppe.getTasks().getFirst().task().getGruppe()).doesNotStartWith("Z");
 
-        assertThatThrownBy(() -> ProsessTaskData.forProsessTask(VanligTask.class).setKorrelertGruppeRekkefølge("ugyldig#nøkkel"))
+        var task = ProsessTaskData.forProsessTask(VanligTask.class);
+        assertThatThrownBy(() -> task.setKorrelertGruppeRekkefølge("ugyldig#nøkkel"))
             .isInstanceOf(IllegalArgumentException.class);
     }
 

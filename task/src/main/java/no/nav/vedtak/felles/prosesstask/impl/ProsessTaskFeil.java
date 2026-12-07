@@ -1,12 +1,14 @@
-package no.nav.vedtak.felles.prosesstask.api;
+package no.nav.vedtak.felles.prosesstask.impl;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
+import java.util.Objects;
 import java.util.Optional;
 
 import no.nav.vedtak.exception.VLException;
 import no.nav.vedtak.felles.jpa.savepoint.SavepointRolledbackException;
-import no.nav.vedtak.felles.prosesstask.impl.Feil;
+import no.nav.vedtak.felles.prosesstask.api.CallId;
+import no.nav.vedtak.felles.prosesstask.api.ProsessTaskInfo;
 import no.nav.vedtak.mapper.json.DefaultJsonMapper;
 
 /**
@@ -22,7 +24,7 @@ public record ProsessTaskFeil(String exceptionCauseClass,
                               String stacktrace) {
 
     public static ProsessTaskFeil lagProsessTaskFeil(ProsessTaskInfo taskInfo, Feil feil) {
-        var feilOpt = Optional.ofNullable(feil);
+        Objects.requireNonNull(feil, "feil");
         var cause = getCause(feil);
 
         return new ProsessTaskFeil(
@@ -31,10 +33,10 @@ public record ProsessTaskFeil(String exceptionCauseClass,
             taskInfo.taskType().value(),
             Optional.ofNullable(taskInfo.getId()).map(Object::toString).orElse(null),
             taskInfo.getPropertyValue(CallId.CALL_ID),
-            cause.map(ProsessTaskFeil::finnFeilkode).or(() -> feilOpt.map(Feil::kode)).orElse(null),
-            feilOpt.map(Feil::feilmelding).orElse(null),
+            cause.map(ProsessTaskFeil::finnFeilkode).orElseGet(feil::kode),
+            feil.feilmelding(),
             // her brukes original exception (ikke unwrapped) slik at vi får med hele historikken hvor eksakt dette inntraff
-            feilOpt.map(f -> getStacktraceAsString(f.cause())).orElse(null));
+            getStacktraceAsString(feil.cause()));
     }
 
     public String writeValueAsString() {
@@ -57,9 +59,6 @@ public record ProsessTaskFeil(String exceptionCauseClass,
     }
 
     private static Optional<Throwable> getCause(Feil feil) {
-        if (feil == null) {
-            return Optional.empty();
-        }
         var cause = feil.cause();
         if (cause instanceof SavepointRolledbackException && cause.getCause() != null) {
             return Optional.of(cause.getCause());

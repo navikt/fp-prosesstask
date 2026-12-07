@@ -98,7 +98,7 @@ public class BrukProsessTask {
 
    public void opprettHelloWorld() {
        ProsessTaskData task = ProsessTaskData
-          .forProsessTaskHandler(HelloWorldTask.class);
+          .forProsessTask(HelloWorldTask.class);
        // Lagrer task i eksisterende Tx. Etter commit blir task utført i egen tråd/tx.
        prosessTaskTjeneste.lagre(task); 
    }
@@ -141,8 +141,8 @@ Eksempel task digraph - task #1 kjøres først, deretter 4 ulike tasks  parallel
 
 Eksempel kode for over å sette opp over
 ```
-	var pt1 = new ProsessTaskGruppe("oppgave 1");
-	var pt2 = new ProsessTaskGruppe("oppgave 2a");
+	var pt1 = ProsessTaskData.forTaskType(new TaskType("oppgave 1"));
+	var pt2 = ProsessTaskData.forTaskType(new TaskType("oppgave 2a"));
 	...
 
 	var gruppe = new ProsessTaskGruppe();
@@ -153,9 +153,9 @@ Eksempel kode for over å sette opp over
 			.addNesteSekvensiell(pt4);
         ;
 
-	ProsessTaskRepository repo = ...;
+	ProsessTaskTjeneste service = ...;
 
-	repo.lagre(gruppe);
+	service.lagre(gruppe);
 
 ```
 

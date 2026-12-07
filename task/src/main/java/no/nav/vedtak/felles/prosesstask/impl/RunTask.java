@@ -24,7 +24,6 @@ import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import no.nav.vedtak.felles.jpa.savepoint.SavepointRolledbackException;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
-import no.nav.vedtak.felles.prosesstask.api.ProsessTaskMidlertidigException;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskStatus;
 import no.nav.vedtak.felles.prosesstask.impl.cron.CronExpression;
 import no.nav.vedtak.felles.prosesstask.impl.util.OtelUtil;
@@ -97,7 +96,6 @@ public class RunTask {
                  | SQLTransientException
                  | SQLNonTransientConnectionException
                  | LockTimeoutException
-                 | ProsessTaskMidlertidigException
                  | OptimisticLockException
                  | SQLRecoverableException e) {
 
@@ -262,7 +260,6 @@ public class RunTask {
                         | SQLNonTransientConnectionException
                         | LockTimeoutException
                         | OptimisticLockException
-                        | ProsessTaskMidlertidigException
                         | SQLRecoverableException e) {
 
                     // vil kun logges

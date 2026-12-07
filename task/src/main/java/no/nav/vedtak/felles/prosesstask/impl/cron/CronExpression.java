@@ -605,9 +605,9 @@ public class CronExpression {
                     if (dato.getDayOfWeek().getValue() <= 5) {
                         if (dato.getDayOfMonth() == part.from) {
                             return true;
-                        } else if (dato.getDayOfWeek().getValue() == 5) {
+                        } else if (dato.getDayOfWeek().equals(DayOfWeek.FRIDAY)) {
                             return dato.plusDays(1).getDayOfMonth() == part.from;
-                        } else if (dato.getDayOfWeek().getValue() == 1) {
+                        } else if (dato.getDayOfWeek().equals(DayOfWeek.MONDAY)) {
                             return dato.minusDays(1).getDayOfMonth() == part.from;
                         }
                     }

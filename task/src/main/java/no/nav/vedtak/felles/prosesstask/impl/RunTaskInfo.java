@@ -1,6 +1,7 @@
 package no.nav.vedtak.felles.prosesstask.impl;
 
 import java.time.LocalDateTime;
+import java.time.Month;
 import java.util.Objects;
 
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskDispatcher;
@@ -13,7 +14,7 @@ import no.nav.vedtak.felles.prosesstask.api.TaskType;
  */
 class RunTaskInfo {
 
-    private static final LocalDateTime MIN_TIMESTAMP = LocalDateTime.of(1970, 01, 01, 00, 00);
+    private static final LocalDateTime MIN_TIMESTAMP = LocalDateTime.of(1970, Month.JANUARY, 1, 0, 0);
 
     private final ProsessTaskDispatcher taskDispatcher;
     private final Long id;
@@ -25,8 +26,8 @@ class RunTaskInfo {
     }
 
     RunTaskInfo(ProsessTaskDispatcher dispatcher, Long id, TaskType taskType, LocalDateTime timestampLowWatermark) {
-        Objects.requireNonNull(id, "id"); 
-        Objects.requireNonNull(taskType, "taskName"); 
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(taskType, "taskName");
 
         this.id = id;
         this.taskType = taskType;

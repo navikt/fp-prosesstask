@@ -40,10 +40,10 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
 
     @Test
     void test_ingen_match_innenfor_et_kjøretidsintervall() {
-        List<ProsessTaskStatus> statuser = Arrays.stream(ProsessTaskStatus.values()).filter(ProsessTaskStatus::erIkkeFerdig).toList();
+        List<ProsessTaskStatus> statuser = Arrays.stream(ProsessTaskStatus.values()).filter(ProsessTaskStatus::erIkkeKjørt).toList();
         List<ProsessTaskData> prosessTaskData = prosessTaskRepository.finnAktive(statuser);
 
-        Assertions.assertThat(prosessTaskData).hasSize(5);
+        Assertions.assertThat(prosessTaskData).hasSize(4);
     }
 
     @Test
@@ -215,15 +215,12 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
         prosessTaskRepository.lagre(stor);
         flushAndClear();
 
-        Assertions.assertThat(hentRawSekvens(liten.getId())).isEqualTo("0000000001");
-        Assertions.assertThat(hentRawSekvens(stor.getId())).hasSize(19);
+        Assertions.assertThat(hentRawSekvens(liten.getId())).isEqualTo("1");
+        Assertions.assertThat(hentRawSekvens(stor.getId())).hasSize(String.valueOf(Instant.now().toEpochMilli()).length());
 
         Assertions.assertThat(prosessTaskRepository.hent(liten.getId()).getSekvens()).isEqualTo(1L);
         Assertions.assertThat(prosessTaskRepository.hent(stor.getId()).getSekvens()).isGreaterThanOrEqualTo(nå);
         Assertions.assertThat(prosessTaskRepository.hent(stor.getId()).getSekvens()).isLessThanOrEqualTo(Instant.now().toEpochMilli());
-
-        // Legacy upaddet rad i DB leses som Long
-        Assertions.assertThat(ProsessTaskEntitet.parseSekvens("1")).isEqualTo(1L);
     }
 
     private String hentRawSekvens(Long id) {

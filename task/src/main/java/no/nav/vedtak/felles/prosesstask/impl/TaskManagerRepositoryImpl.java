@@ -351,7 +351,7 @@ public class TaskManagerRepositoryImpl {
             .createQuery("select pt.status as status, count(pt) as antall from ProsessTaskEntitet pt where pt.status in (:statuses) group by pt.status", Tuple.class)
             .setHint(HibernateHints.HINT_READ_ONLY, true)
             .setParameter("statuses", monitorer);
-        query.getResultList().forEach(t -> resultat.put(t.get("status", ProsessTaskStatus.class), t.get("antall", Long.class).intValue()));
+        query.getResultList().forEach(t -> resultat.put(t.get(STATUS, ProsessTaskStatus.class), t.get("antall", Long.class).intValue()));
         return resultat;
     }
 

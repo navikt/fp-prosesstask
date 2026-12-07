@@ -73,7 +73,9 @@ class ProsessTaskHandlerRefTest {
         }
 
         @Override
-        public void doTask(ProsessTaskData data) {}
+        public void doTask(ProsessTaskData data) {
+            // test
+        }
 
         @PreDestroy
         void destroy() {

@@ -36,6 +36,7 @@ import no.nav.vedtak.felles.prosesstask.api.TaskType;
 public class ProsessTaskRepository {
 
     static final Logger LOG = LoggerFactory.getLogger(ProsessTaskRepository.class);
+    private static final String STATUSES = "statuses";
 
     private EntityManager entityManager;
     private SubjectProvider subjectProvider;
@@ -163,12 +164,12 @@ public class ProsessTaskRepository {
     }
 
     public List<ProsessTaskData> finnAktive(Collection<ProsessTaskStatus> statuses) {
-        if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
+        if (statuses == null || statuses.isEmpty() || statuses.stream().anyMatch(ProsessTaskStatus::erKjørt)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
         var query = entityManager
             .createQuery("select pt from ProsessTaskEntitet pt where pt.status in(:statuses)", ProsessTaskEntitet.class)
-            .setParameter("statuses", statuses);
+            .setParameter(STATUSES, statuses);
         return tilProsessTask(query.getResultList());
     }
 
@@ -176,12 +177,12 @@ public class ProsessTaskRepository {
         if (taskType == null) {
             throw new IllegalArgumentException("Ugyldig taskType: null");
         }
-        if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
+        if (statuses == null || statuses.isEmpty() || statuses.stream().anyMatch(ProsessTaskStatus::erKjørt)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
         var query = entityManager
             .createQuery("select pt from ProsessTaskEntitet pt where pt.status in (:statuses) and pt.taskType = :taskType", ProsessTaskEntitet.class)
-            .setParameter("statuses", statuses)
+            .setParameter(STATUSES, statuses)
             .setParameter("taskType", taskType.value());
         return tilProsessTask(query.getResultList());
     }
@@ -193,14 +194,14 @@ public class ProsessTaskRepository {
         if (verdi == null || verdi.isBlank()) {
             throw new IllegalArgumentException("Ugyldig verdi: " + verdi);
         }
-        if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
+        if (statuses == null || statuses.isEmpty() || statuses.stream().anyMatch(ProsessTaskStatus::erKjørt)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
         var statusNames = statuses.stream().map(ProsessTaskStatus::getDbKode).toList();
         // native sql for å håndtere like search for task_parametere felt,
         var query = entityManager
             .createNativeQuery("SELECT pt.* FROM PROSESS_TASK pt WHERE status in (:statuses) AND pt.task_parametere LIKE :likeSearch", ProsessTaskEntitet.class)
-            .setParameter("statuses", statusNames)
+            .setParameter(STATUSES, statusNames)
             .setParameter("likeSearch", "%" + nøkkel + "=" + verdi + "%")
             .setHint(HibernateHints.HINT_READ_ONLY, true);
 
@@ -213,14 +214,14 @@ public class ProsessTaskRepository {
     }
 
     public List<ProsessTaskData> finnAktiveKorrelerte(String nøkkel, Collection<ProsessTaskStatus> statuses) {
-        if (statuses == null || statuses.isEmpty() || statuses.contains(ProsessTaskStatus.FERDIG)) {
+        if (statuses == null || statuses.isEmpty() || statuses.stream().anyMatch(ProsessTaskStatus::erKjørt)) {
             throw new IllegalArgumentException("Ugyldig søk etter tasks");
         }
         var prefix = ProsessTaskGruppe.korrelasjonsPrefix(nøkkel) + "%";
         var query = entityManager
             .createQuery("select pt from ProsessTaskEntitet pt where pt.status in (:statuses) and pt.gruppe like :prefix",
                 ProsessTaskEntitet.class)
-            .setParameter("statuses", statuses)
+            .setParameter(STATUSES, statuses)
             .setParameter("prefix", prefix)
             .setHint(HibernateHints.HINT_READ_ONLY, true);
         return tilProsessTask(query.getResultList());
@@ -236,7 +237,7 @@ public class ProsessTaskRepository {
         var query = entityManager
             .createQuery("select pt from ProsessTaskEntitet pt where pt.status in(:statuses) and pt.gruppe = :gruppe",
                 ProsessTaskEntitet.class)
-            .setParameter("statuses", ikkeFerdigStatuser)
+            .setParameter(STATUSES, ikkeFerdigStatuser)
             .setParameter("gruppe", gruppe);
         return tilProsessTask(query.getResultList());
     }

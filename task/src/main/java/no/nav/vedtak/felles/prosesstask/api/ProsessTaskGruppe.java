@@ -109,24 +109,36 @@ public class ProsessTaskGruppe {
 
     // FagsakId med inntil videre pga FagsakProsessTask i enkelte apps
     public void setBehandling(String saksnummer, Long behandlingId) {
-        this.getTasks().forEach(e -> e.task().setBehandling(saksnummer, behandlingId));
+        this.setSaksnummer(saksnummer);
+        this.setBehandlingId(behandlingId);
     }
 
     public void setBehandling(String saksnummer, UUID behandlingUuid, Long behandlingId) {
-        this.getTasks().forEach(e -> e.task().setBehandling(saksnummer, behandlingUuid, behandlingId));
+        this.setSaksnummer(saksnummer);
+        this.setBehandlingUuid(behandlingUuid);
+        this.setBehandlingId(behandlingId);
     }
 
     public void setFagsak(String saksnummer) {
-        this.getTasks().forEach(e -> e.task().setFagsak(saksnummer));
+        this.setSaksnummer(saksnummer);
     }
 
-    // For bruk der FagsakProsessTask ikke er aktuell
     public void setBehandlingUuid(UUID behandlingUuid) {
-        this.getTasks().forEach(e -> e.task().setBehandlingUuid(behandlingUuid));
+        Objects.requireNonNull(behandlingUuid, CommonTaskProperties.BEHANDLING_UUID);
+        this.setProperty(CommonTaskProperties.BEHANDLING_UUID, behandlingUuid.toString());
+    }
+
+    public void setBehandlingId(Long behandlingId) {
+        Objects.requireNonNull(behandlingId, CommonTaskProperties.BEHANDLING_ID);
+        this.setProperty(CommonTaskProperties.BEHANDLING_ID, behandlingId.toString());
     }
 
     public void setSaksnummer(String saksnummer) {
-        this.getTasks().forEach(e -> e.task().setSaksnummer(saksnummer));
+        Objects.requireNonNull(saksnummer, CommonTaskProperties.SAKSNUMMER);
+        if (!CommonTaskProperties.VALID_SAKSNUMMER.matcher(saksnummer).matches()) {
+            throw new IllegalArgumentException("Ugyldig saksnummer: " + saksnummer);
+        }
+        this.setProperty(CommonTaskProperties.SAKSNUMMER, saksnummer);
     }
 
     public void setCallId(String callId) {
@@ -138,6 +150,9 @@ public class ProsessTaskGruppe {
     }
 
     public void setProperty(String key, String value) {
+        if (ProsessTaskData.isInvalidKey(key)) {
+            throw new IllegalArgumentException("Invalid key:" + key);
+        }
         props.put(key, value);
         for (Entry pt : tasks) {
             // skriv til tidligere lagt til (overskriver evt. tidligere verdier.)
