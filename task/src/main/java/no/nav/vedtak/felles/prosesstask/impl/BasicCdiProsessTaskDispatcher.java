@@ -6,11 +6,10 @@ import java.sql.SQLTransientException;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-import jakarta.persistence.OptimisticLockException;
-import jakarta.persistence.QueryTimeoutException;
-
 import org.hibernate.exception.JDBCConnectionException;
 
+import jakarta.persistence.OptimisticLockException;
+import jakarta.persistence.QueryTimeoutException;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskDispatcher;
 import no.nav.vedtak.felles.prosesstask.api.TaskType;
@@ -32,7 +31,7 @@ public class BasicCdiProsessTaskDispatcher implements ProsessTaskDispatcher {
             SQLNonTransientConnectionException.class,
             SQLRecoverableException.class);
 
-    private Set<Class<?>> feilhåndteringExceptions = new LinkedHashSet<>();
+    private final Set<Class<?>> feilhåndteringExceptions = new LinkedHashSet<>();
 
     protected BasicCdiProsessTaskDispatcher() {
         this(Set.of());

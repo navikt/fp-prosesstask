@@ -394,7 +394,7 @@ public class TaskManager implements Controllable {
          * simple backoff interval in seconds per round to account for transient
          * database errors.
          */
-        private final int[] backoffInterval = new int[]{1, 2, 5, 5, 10, 10, 10, 10, 30};
+        private final int[] backoffInterval = {1, 2, 5, 5, 10, 10, 10, 10, 30};
         private final AtomicInteger backoffRound = new AtomicInteger();
 
         /**
@@ -419,7 +419,7 @@ public class TaskManager implements Controllable {
                 backoffRound.set(0);
 
                 return availableTasks.size();
-            } catch (InterruptedException e) {
+            } catch (InterruptedException _) {
                 backoffRound.incrementAndGet();
                 Thread.currentThread().interrupt();
             } catch (JDBCConnectionException e) {

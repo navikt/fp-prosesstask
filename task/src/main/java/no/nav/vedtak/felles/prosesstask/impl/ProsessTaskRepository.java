@@ -36,6 +36,7 @@ import no.nav.vedtak.felles.prosesstask.api.TaskType;
 public class ProsessTaskRepository {
 
     static final Logger LOG = LoggerFactory.getLogger(ProsessTaskRepository.class);
+    private static final String STATUSES = "statuses";
 
     private EntityManager entityManager;
     private SubjectProvider subjectProvider;
@@ -168,7 +169,7 @@ public class ProsessTaskRepository {
         }
         var query = entityManager
             .createQuery("select pt from ProsessTaskEntitet pt where pt.status in(:statuses)", ProsessTaskEntitet.class)
-            .setParameter("statuses", statuses);
+            .setParameter(STATUSES, statuses);
         return tilProsessTask(query.getResultList());
     }
 
@@ -181,7 +182,7 @@ public class ProsessTaskRepository {
         }
         var query = entityManager
             .createQuery("select pt from ProsessTaskEntitet pt where pt.status in (:statuses) and pt.taskType = :taskType", ProsessTaskEntitet.class)
-            .setParameter("statuses", statuses)
+            .setParameter(STATUSES, statuses)
             .setParameter("taskType", taskType.value());
         return tilProsessTask(query.getResultList());
     }
@@ -200,7 +201,7 @@ public class ProsessTaskRepository {
         // native sql for å håndtere like search for task_parametere felt,
         var query = entityManager
             .createNativeQuery("SELECT pt.* FROM PROSESS_TASK pt WHERE status in (:statuses) AND pt.task_parametere LIKE :likeSearch", ProsessTaskEntitet.class)
-            .setParameter("statuses", statusNames)
+            .setParameter(STATUSES, statusNames)
             .setParameter("likeSearch", "%" + nøkkel + "=" + verdi + "%")
             .setHint(HibernateHints.HINT_READ_ONLY, true);
 
@@ -220,7 +221,7 @@ public class ProsessTaskRepository {
         var query = entityManager
             .createQuery("select pt from ProsessTaskEntitet pt where pt.status in (:statuses) and pt.gruppe like :prefix",
                 ProsessTaskEntitet.class)
-            .setParameter("statuses", statuses)
+            .setParameter(STATUSES, statuses)
             .setParameter("prefix", prefix)
             .setHint(HibernateHints.HINT_READ_ONLY, true);
         return tilProsessTask(query.getResultList());
@@ -236,7 +237,7 @@ public class ProsessTaskRepository {
         var query = entityManager
             .createQuery("select pt from ProsessTaskEntitet pt where pt.status in(:statuses) and pt.gruppe = :gruppe",
                 ProsessTaskEntitet.class)
-            .setParameter("statuses", ikkeFerdigStatuser)
+            .setParameter(STATUSES, ikkeFerdigStatuser)
             .setParameter("gruppe", gruppe);
         return tilProsessTask(query.getResultList());
     }
