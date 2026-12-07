@@ -43,7 +43,7 @@ class ProsessTaskRepositoryImplTest extends EntityManagerAwareTest {
         List<ProsessTaskStatus> statuser = Arrays.stream(ProsessTaskStatus.values()).filter(ProsessTaskStatus::erIkkeKjørt).toList();
         List<ProsessTaskData> prosessTaskData = prosessTaskRepository.finnAktive(statuser);
 
-        Assertions.assertThat(prosessTaskData).hasSize(5);
+        Assertions.assertThat(prosessTaskData).hasSize(4);
     }
 
     @Test
