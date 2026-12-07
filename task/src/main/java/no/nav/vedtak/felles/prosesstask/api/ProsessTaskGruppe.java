@@ -109,24 +109,33 @@ public class ProsessTaskGruppe {
 
     // FagsakId med inntil videre pga FagsakProsessTask i enkelte apps
     public void setBehandling(String saksnummer, Long behandlingId) {
-        this.getTasks().forEach(e -> e.task().setBehandling(saksnummer, behandlingId));
+        this.setSaksnummer(saksnummer);
+        this.setBehandlingId(behandlingId);
     }
 
     public void setBehandling(String saksnummer, UUID behandlingUuid, Long behandlingId) {
-        this.getTasks().forEach(e -> e.task().setBehandling(saksnummer, behandlingUuid, behandlingId));
+        this.setSaksnummer(saksnummer);
+        this.setBehandlingUuid(behandlingUuid);
+        this.setBehandlingId(behandlingId);
     }
 
     public void setFagsak(String saksnummer) {
-        this.getTasks().forEach(e -> e.task().setFagsak(saksnummer));
+        this.setSaksnummer(saksnummer);
     }
 
-    // For bruk der FagsakProsessTask ikke er aktuell
     public void setBehandlingUuid(UUID behandlingUuid) {
         this.getTasks().forEach(e -> e.task().setBehandlingUuid(behandlingUuid));
+        this.setProperty(CommonTaskProperties.BEHANDLING_UUID, behandlingUuid.toString());
+    }
+
+    public void setBehandlingId(Long behandlingId) {
+        this.getTasks().forEach(e -> e.task().setBehandlingId(behandlingId));
+        this.setProperty(CommonTaskProperties.BEHANDLING_ID, behandlingId.toString());
     }
 
     public void setSaksnummer(String saksnummer) {
         this.getTasks().forEach(e -> e.task().setSaksnummer(saksnummer));
+        this.setProperty(CommonTaskProperties.SAKSNUMMER, saksnummer);
     }
 
     public void setCallId(String callId) {

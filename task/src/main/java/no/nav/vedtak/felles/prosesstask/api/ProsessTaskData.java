@@ -287,11 +287,6 @@ public class ProsessTaskData implements ProsessTaskInfo {
         setProperty(CommonTaskProperties.AKTØR_ID, id);
     }
 
-    protected void setBehandlingId(String id) {
-        Objects.requireNonNull(id, CommonTaskProperties.BEHANDLING_ID);
-        setProperty(CommonTaskProperties.BEHANDLING_ID, id);
-    }
-
     protected void setBehandlingId(Long behandlingId) {
         Objects.requireNonNull(behandlingId, CommonTaskProperties.BEHANDLING_ID);
         setProperty(CommonTaskProperties.BEHANDLING_ID, behandlingId.toString());

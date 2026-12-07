@@ -5,6 +5,7 @@ import java.io.StringReader;
 import java.io.StringWriter;
 import java.time.LocalDateTime;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 import java.util.UUID;
 
@@ -169,18 +170,6 @@ public class ProsessTaskEntitet implements ProsessTaskInfo {
     }
 
     public Long getSekvens() {
-        return parseSekvens(sekvens);
-    }
-
-    static String formatSekvens(Long sekvens) {
-        if (sekvens == null) {
-            return null;
-        }
-        var formatString = sekvens < Integer.MAX_VALUE ? "%010d" : "%019d";
-        return formatString.formatted(sekvens);
-    }
-
-    static Long parseSekvens(String sekvens) {
         return sekvens != null ? Long.valueOf(sekvens) : null;
     }
 
@@ -257,7 +246,7 @@ public class ProsessTaskEntitet implements ProsessTaskInfo {
         this.props.putAll(prosessTask.getProperties());
         this.status = prosessTask.getStatus();
         this.gruppe = prosessTask.getGruppe();
-        this.sekvens = formatSekvens(prosessTask.getSekvens());
+        this.sekvens = Optional.ofNullable(prosessTask.getSekvens()).orElse(1L).toString();
         this.payload = prosessTask.getPayloadAsString();
         this.opprettetTid = prosessTask.getOpprettetTid();
         return this;
