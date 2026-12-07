@@ -15,6 +15,11 @@ public class CommonTaskProperties {
     public static final String BEHANDLING_UUID = "behandlingUuid";
     public static final String SAKSNUMMER = "saksnummer";
 
+    /**
+     * Reservert for tasks med status VENTER_SVAR
+     */
+    public static final String HENDELSE = "hendelse";
+
     public static final Pattern VALID_SAKSNUMMER = Pattern.compile("^[a-zA-Z0-9][a-zA-Z0-9-]*$");
 
 }

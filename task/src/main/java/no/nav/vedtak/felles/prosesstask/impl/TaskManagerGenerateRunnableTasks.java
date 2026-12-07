@@ -48,7 +48,7 @@ public class TaskManagerGenerateRunnableTasks {
         var prosessTaskData = pte.tilProsessTask();
         final var taskInfo = new RunTaskInfo(taskDispatcher, prosessTaskData);
         final var callId = pte.getPropertyValue(CallId.CALL_ID);
-        var taskType = pte.getTaskType();
+        var taskType = pte.taskType();
         return createRunnable(taskInfo, callId, taskType);
     }
 

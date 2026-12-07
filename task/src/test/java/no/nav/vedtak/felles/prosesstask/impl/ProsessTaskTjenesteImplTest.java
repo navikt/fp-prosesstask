@@ -53,7 +53,7 @@ class ProsessTaskTjenesteImplTest {
                 .build();
         var annotering = TaskAnnotering.forProsessTask(DummyHandlerOpprett.class);
 
-        assertThat(ptd.getPriority()).isEqualTo(annotering.prioritet());
+        assertThat(ptd.getPrioritet()).isEqualTo(annotering.prioritet());
 
         prosessTaskTjeneste.valider(ptd.taskType());
         prosessTaskTjeneste.lagre(ptd);
@@ -65,7 +65,7 @@ class ProsessTaskTjenesteImplTest {
 
         verify(prosessTaskRepositoryMock, times(1)).lagre(any(ProsessTaskGruppe.class));
         assertThat(dataTilPersistering.getTasks().get(0).task().taskType()).isEqualTo(annotering.taskType());
-        assertThat(dataTilPersistering.getTasks().get(0).task().getPriority()).isEqualTo(annotering.prioritet());
+        assertThat(dataTilPersistering.getTasks().get(0).task().getPrioritet()).isEqualTo(annotering.prioritet());
     }
 
     @Test

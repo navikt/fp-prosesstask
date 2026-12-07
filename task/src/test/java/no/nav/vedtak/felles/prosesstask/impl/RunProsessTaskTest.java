@@ -3,7 +3,6 @@ package no.nav.vedtak.felles.prosesstask.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -32,7 +31,7 @@ import no.nav.vedtak.felles.testutilities.db.NonTransactional;
 class RunProsessTaskTest {
 
     private static final TaskType OPPFØLGING = new TaskType("test.oppfølging");
-    private final String gruppe = UUID.randomUUID().toString();
+    private String gruppe;
 
     @Inject
     private TaskManager taskManager;
@@ -47,8 +46,10 @@ class RunProsessTaskTest {
     @BeforeEach
     void setUp(EntityManager em) {
         emf = em.getEntityManagerFactory();
-        var task = ProsessTaskDataBuilder.forProsessTask(LokalHandler.class).medGruppe(gruppe)
+        var task = ProsessTaskDataBuilder.forProsessTask(LokalHandler.class)
+            .medGruppeRekkefølge()
             .medNesteKjøringEtter(LocalDateTime.now().minusMinutes(1)).build();
+        gruppe = task.getGruppe();
         emf.runInTransaction(tx -> new ProsessTaskRepository(tx, null).lagre(task));
         taskId = task.getId();
         originalDispatcher = taskManager.getTaskDispatcher();
@@ -112,7 +113,7 @@ class RunProsessTaskTest {
 
         @Override
         public void doTask(ProsessTaskData data) {
-            repo.lagre(ProsessTaskDataBuilder.forTaskType(OPPFØLGING).medGruppe(data.getGruppe()).build());
+            repo.lagre(ProsessTaskDataBuilder.forTaskType(OPPFØLGING).medSammeGruppeNesteSekvens(data).build());
         }
     }
 }

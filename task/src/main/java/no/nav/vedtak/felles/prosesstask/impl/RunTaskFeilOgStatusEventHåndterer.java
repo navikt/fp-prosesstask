@@ -32,9 +32,9 @@ public class RunTaskFeilOgStatusEventHåndterer {
      * handle exception on task. Update failure count if less than max.
      */
     protected void handleTaskFeil(ProsessTaskRetryPolicy retryPolicy, ProsessTaskEntitet pte, Throwable t) {
-        var taskType = pte.getTaskType();
+        var taskType = pte.taskType();
 
-        var failureAttempt = pte.getFeiledeForsøk() + 1;
+        var failureAttempt = pte.getAntallFeiledeForsøk() + 1;
         if (sjekkOmSkalKjøresPåNytt(t, retryPolicy, failureAttempt)) {
             var nyTid = getNesteKjøringForNyKjøring(retryPolicy, failureAttempt);
             var feil = kunneIkkeProsessereTaskVilPrøveIgjenEnkelFeilmelding(taskInfo.getId(), taskType, failureAttempt, nyTid, t);
@@ -47,7 +47,7 @@ public class RunTaskFeilOgStatusEventHåndterer {
     }
 
     protected void handleFatalTaskFeil(ProsessTaskEntitet pte, Feil feil, Throwable t) {
-        var feiledeForsøk = pte.getFeiledeForsøk() + 1;
+        var feiledeForsøk = pte.getAntallFeiledeForsøk() + 1;
         var feiltekst = getFeiltekstOgLoggEventueltHvisEndret(pte, feil, t, true);
         taskManagerRepository.oppdaterStatusOgNesteKjøring(pte.getId(), ProsessTaskStatus.FEILET, null, feil.kode(), feiltekst, feiledeForsøk);
     }
@@ -99,7 +99,7 @@ public class RunTaskFeilOgStatusEventHåndterer {
         if (erEndeligFeil
                 || feilkode == null
                 || !Objects.equals(feilkode, pte.getSisteFeilKode())
-                || !Objects.equals(feiltekst, pte.getSisteFeilTekst())) {
+                || !Objects.equals(feiltekst, pte.getSisteFeil())) {
             // logg hvis første gang feil, er feil som ikke vil rekjøres, eller feil er
             // endret
             feil.log(LOG);

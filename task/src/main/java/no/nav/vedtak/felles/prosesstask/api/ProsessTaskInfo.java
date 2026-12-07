@@ -19,8 +19,6 @@ public interface ProsessTaskInfo {
 
     String getPayloadAsString();
 
-    Optional<String> getVentetHendelse();
-
     Properties getProperties();
 
     String getPropertyValue(String key);
@@ -32,11 +30,13 @@ public interface ProsessTaskInfo {
 
     Long getSekvens();
 
-    int getPriority();
+    int getPrioritet();
 
     LocalDateTime getNesteKjøringEtter();
 
     LocalDateTime getSistKjørt();
+
+    String getSisteKjøringServerProsess();
 
     /*
      * Failrelatert informasjon
@@ -50,7 +50,6 @@ public interface ProsessTaskInfo {
     /*
      * Internt
      */
-
     Long getId();
 
     LocalDateTime getOpprettetTid();
@@ -58,11 +57,23 @@ public interface ProsessTaskInfo {
     /*
      * Disse er @Deprecated bør flyttes til applikasjon der de kan mappes til aktuelle valuetypes
      */
-    String getAktørId();
+    default String getAktørId() {
+        return getPropertyValue(CommonTaskProperties.AKTØR_ID);
+    }
 
-    String getSaksnummer();
+    default String getSaksnummer() {
+        return getPropertyValue(CommonTaskProperties.SAKSNUMMER);
+    }
 
-    Long getBehandlingIdAsLong();
+    default Long getBehandlingIdAsLong() {
+        return Optional.ofNullable(getPropertyValue(CommonTaskProperties.BEHANDLING_ID)).map(Long::valueOf).orElse(null);
+    }
 
-    UUID getBehandlingUuid();
+    default UUID getBehandlingUuid() {
+        return Optional.ofNullable(getPropertyValue(CommonTaskProperties.BEHANDLING_UUID)).map(UUID::fromString).orElse(null);
+    }
+
+    default Optional<String> getVentetHendelse() {
+        return Optional.ofNullable(getPropertyValue(CommonTaskProperties.HENDELSE));
+    }
 }

@@ -56,7 +56,7 @@ public class FatalErrorTask {
 
                 // Antar alle feil fanget her er fatale.
                 var feil = TaskManagerFeil.kunneIkkeProsessereTaskPgaFatalFeilVilIkkePrøveIgjen(
-                        pte.getId(), pte.getTaskType(), pte.getFeiledeForsøk() + 1, t);
+                        pte.getId(), pte.taskType(), pte.getAntallFeiledeForsøk() + 1, t);
                 new RunTaskFeilOgStatusEventHåndterer(taskInfo, taskManagerRepository).handleFatalTaskFeil(pte, feil, t);
             } else {
                 LOG.warn(
