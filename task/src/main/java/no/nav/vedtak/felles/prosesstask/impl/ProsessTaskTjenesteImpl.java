@@ -73,11 +73,6 @@ public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
     }
 
     @Override
-    public List<ProsessTaskData> finnUferdigForGruppe(String gruppe) {
-        return prosessTaskRepository.finnGruppeIkkeFerdig(gruppe);
-    }
-
-    @Override
     public List<ProsessTaskData> finnAlleMedParameterTekst(String tekst, LocalDate fom, LocalDate tom) {
         return prosessTaskRepository.finnAlleForAngittSøk(tekst, fom, tom);
     }
@@ -85,39 +80,52 @@ public class ProsessTaskTjenesteImpl implements ProsessTaskTjeneste {
 
     @Override
     public List<ProsessTaskData> finnAktive() {
-        return prosessTaskRepository.finnAlle(AKTIVE_STATUS);
+        return prosessTaskRepository.finnAktive(AKTIVE_STATUS);
     }
 
-    @Override
-    public List<ProsessTaskData> finnAktive(TaskType taskType) {
-        return prosessTaskRepository.finnAlle(taskType, AKTIVE_STATUS);
-    }
-
-
-    @Override
-    public List<ProsessTaskData> finnAktive(String saksnummer) {
-        return prosessTaskRepository.finnAlle(saksnummer, AKTIVE_STATUS);
-
-    }
 
     @Override
     public List<ProsessTaskData> finnAktive(ProsessTaskStatus... status) {
         var statusListe = Arrays.stream(status).filter(AKTIVE_STATUS::contains).toList();
-        return prosessTaskRepository.finnAlle(statusListe);
+        return prosessTaskRepository.finnAktive(statusListe);
     }
 
-
     @Override
-    public List<ProsessTaskData> finnAktive(TaskType taskType, ProsessTaskStatus... status) {
-        var statusListe = Arrays.stream(status).filter(AKTIVE_STATUS::contains).toList();
-        return prosessTaskRepository.finnAlle(taskType, statusListe);
+    public List<ProsessTaskData> finnAktiveForGruppe(String gruppe) {
+        return prosessTaskRepository.finnAktiveForGruppe(gruppe);
     }
 
+    @Override
+    public List<ProsessTaskData> finnAktiveForTaskType(TaskType taskType) {
+        return prosessTaskRepository.finnAktiveForTaskType(taskType, AKTIVE_STATUS);
+    }
 
     @Override
-    public List<ProsessTaskData> finnAktive(String saksnummer, ProsessTaskStatus... status) {
+    public List<ProsessTaskData> finnAktiveForTaskType(TaskType taskType, ProsessTaskStatus... status) {
         var statusListe = Arrays.stream(status).filter(AKTIVE_STATUS::contains).toList();
-        return prosessTaskRepository.finnAlle(saksnummer, statusListe);
+        return prosessTaskRepository.finnAktiveForTaskType(taskType, statusListe);
+    }
+
+    @Override
+    public List<ProsessTaskData> finnAktiveForProperty(String nøkkel, String verdi) {
+        return prosessTaskRepository.finnAktiveForProperty(nøkkel, verdi, AKTIVE_STATUS);
+    }
+
+    @Override
+    public List<ProsessTaskData> finnAktiveForProperty(String nøkkel, String verdi, ProsessTaskStatus... status) {
+        var statusListe = Arrays.stream(status).filter(AKTIVE_STATUS::contains).toList();
+        return prosessTaskRepository.finnAktiveForProperty(nøkkel, verdi, statusListe);
+    }
+
+    @Override
+    public List<ProsessTaskData> finnAktiveKorrelerte(String nøkkel) {
+        return prosessTaskRepository.finnAktiveKorrelerte(nøkkel, AKTIVE_STATUS);
+    }
+
+    @Override
+    public List<ProsessTaskData> finnAktiveKorrelerte(String nøkkel, ProsessTaskStatus... status) {
+        var statusListe = Arrays.stream(status).filter(AKTIVE_STATUS::contains).toList();
+        return prosessTaskRepository.finnAktiveKorrelerte(nøkkel, statusListe);
     }
 
     @Override

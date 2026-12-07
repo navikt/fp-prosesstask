@@ -29,7 +29,7 @@ class OpprettProsessTaskITTest extends EntityManagerAwareTest {
     void skal_lagre_ProsessTask() {
         var pt = ProsessTaskData.forTaskType(new TaskType("mytask1"));
         repo.lagre(pt);
-        var list = repo.finnAlle(List.of(ProsessTaskStatus.KLAR));
+        var list = repo.finnAktive(List.of(ProsessTaskStatus.KLAR));
         assertThat(list).hasSize(1);
     }
 
@@ -46,7 +46,7 @@ class OpprettProsessTaskITTest extends EntityManagerAwareTest {
         repo.lagre(sammensatt);
         getEntityManager().flush();
 
-        var list = repo.finnAlle(List.of(ProsessTaskStatus.KLAR));
+        var list = repo.finnAktive(List.of(ProsessTaskStatus.KLAR));
         assertThat(list).hasSize(2).containsOnly(pt1, pt2);
     }
 

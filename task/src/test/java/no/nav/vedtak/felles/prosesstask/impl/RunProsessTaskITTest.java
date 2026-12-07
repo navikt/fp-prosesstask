@@ -89,7 +89,7 @@ class RunProsessTaskITTest extends EntityManagerAwareTest {
         assertThat(prosessTask.getSistKjørt()).isNotNull();
         assertThat(prosessTask.getSisteFeil()).isNull();
 
-        var prosessTaskData = repo.finnAlle(List.of(ProsessTaskStatus.KLAR))
+        var prosessTaskData = repo.finnAktive(List.of(ProsessTaskStatus.KLAR))
                 .stream()
                 .filter(it -> it.taskType().equals(taskType))
                 .toList();

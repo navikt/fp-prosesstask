@@ -9,8 +9,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 public class ProsessTaskGruppe {
+
+    private static final String KORRELASJON_SKILLETEGN = "Z";
+    private static final Pattern VALID_KORRELASJON_NØKKEL = Pattern.compile("^[a-zA-Z0-9][a-zA-Z0-9-]*$");
 
     private long sekvensNr;
     private final List<Entry> tasks = new ArrayList<>();
@@ -34,12 +38,28 @@ public class ProsessTaskGruppe {
         leggTil(data);
     }
 
+    // For eksplisitt oppretting av korrelert gruppe med oppgitt nøkkel (f.eks. saksnummer)
+    public static ProsessTaskGruppe forKorrelertGruppeRekkefølge(String nøkkel) {
+        return new ProsessTaskGruppe(korrelertGruppeNavn(nøkkel));
+    }
+
     // For tilfelle med ordning over en nøkkel som fx saksnummer, behandlingUuid, etc.
     public static ProsessTaskGruppe forGlobalRekkefølge(String nøkkel) {
         Objects.requireNonNull(nøkkel, "nøkkel");
         var gruppe = new ProsessTaskGruppe(nøkkel);
         gruppe.sekvensNr = Instant.now().toEpochMilli();
         return gruppe;
+    }
+
+    static String korrelertGruppeNavn(String nøkkel) {
+        return korrelasjonsPrefix(nøkkel) + UUID.randomUUID();
+    }
+
+    public static String korrelasjonsPrefix(String nøkkel) {
+        if (nøkkel == null || nøkkel.isBlank() || !VALID_KORRELASJON_NØKKEL.matcher(nøkkel).matches()) {
+            throw new IllegalArgumentException("Ugyldig korrelasjonsnøkkel: " + nøkkel);
+        }
+        return KORRELASJON_SKILLETEGN + nøkkel + KORRELASJON_SKILLETEGN;
     }
 
     public List<Entry> getTasks() {
