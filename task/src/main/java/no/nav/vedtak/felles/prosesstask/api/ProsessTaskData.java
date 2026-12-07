@@ -10,8 +10,6 @@ import java.util.regex.Pattern;
 
 import org.slf4j.MDC;
 
-import no.nav.vedtak.felles.prosesstask.impl.ProsessTaskEntitet;
-
 /**
  * Task info describing the task to run, including error handling.
  */
@@ -19,19 +17,21 @@ public class ProsessTaskData implements ProsessTaskInfo {
 
     public static final Pattern VALID_KEY_PATTERN = Pattern.compile("^[a-zA-Z0-9_-]+(\\.[a-zA-Z0-9_-]+)*$");
 
-    // Hovedegenskaper
+    // Hovedegenskaper fra annoteringen
     private final TaskType taskType;
+    private int prioritet = 1;
+
+    // Egenskaper som settes og brukes i tasken
     private final Properties props = new Properties();
     private String payload;
-    private int prioritet = 1;
+
+    // Gruppe og rekkefølge - settes unntaksvis og ved behov
+    private String gruppe;
+    private Long sekvens;
 
     // Statusrelatert
     private ProsessTaskStatus status = ProsessTaskStatus.KLAR;
     private LocalDateTime nesteKjøringEtter = LocalDateTime.now();
-
-    // Gruppe og rekkefølge
-    private String gruppe;
-    private Long sekvens;
 
     // Kjøretidsdata
     private int antallFeiledeForsøk;
@@ -45,8 +45,33 @@ public class ProsessTaskData implements ProsessTaskInfo {
     private LocalDateTime opprettetTid;
 
     ProsessTaskData(TaskType taskType) {
-        this.taskType = taskType;
+        this.taskType = Objects.requireNonNull(taskType, "taskType");
         Optional.ofNullable(MDC.get(CallId.CALL_ID)).filter(c -> !c.isEmpty()).ifPresent(this::setCallId);
+    }
+
+    private ProsessTaskData(ProsessTaskInfo lagret) {
+        this.taskType = Objects.requireNonNull(lagret.taskType(), "taskType");
+        if (lagret.getProperties() != null) {
+            this.props.putAll(lagret.getProperties());
+        }
+        this.payload = lagret.getPayloadAsString();
+        this.prioritet = lagret.getPrioritet();
+        this.status = lagret.getStatus();
+        this.nesteKjøringEtter = lagret.getNesteKjøringEtter();
+        this.gruppe = lagret.getGruppe();
+        this.sekvens = lagret.getSekvens();
+        this.antallFeiledeForsøk = lagret.getAntallFeiledeForsøk();
+        this.sisteFeil = lagret.getSisteFeil();
+        this.sisteFeilKode = lagret.getSisteFeilKode();
+        this.sisteKjøringServerProsess = lagret.getSisteKjøringServerProsess();
+        this.sistKjørt = lagret.getSistKjørt();
+        this.id = lagret.getId();
+        this.opprettetTid = lagret.getOpprettetTid();
+    }
+
+    public static ProsessTaskData fraLagret(ProsessTaskInfo lagret) {
+        Objects.requireNonNull(lagret, "lagret");
+        return new ProsessTaskData(lagret);
     }
 
     public static ProsessTaskData forProsessTask(Class<? extends ProsessTaskHandler> clazz) {
@@ -61,6 +86,16 @@ public class ProsessTaskData implements ProsessTaskInfo {
 
     public static ProsessTaskData forTaskType(TaskType taskType) {
         return new ProsessTaskData(taskType);
+    }
+
+    public void kopierDataFra(ProsessTaskInfo kilde) {
+        Objects.requireNonNull(kilde, "kilde");
+        if (kilde.getProperties() != null) {
+            kilde.getProperties().stringPropertyNames().stream()
+                .filter(key -> !CommonTaskProperties.HENDELSE.equals(key))
+                .forEach(key -> this.props.setProperty(key, kilde.getPropertyValue(key)));
+        }
+        this.payload = kilde.getPayloadAsString();
     }
 
     @Override
@@ -122,13 +157,8 @@ public class ProsessTaskData implements ProsessTaskInfo {
     }
 
     // For tilfelle uten rekkefølge. Eksempel er repeterende batches eller uavhengige migreringer.
-    public void setUtenRekkefølge(TaskType taskType) {
+    public void setUtenRekkefølge() {
         this.gruppe = taskType.value();
-    }
-
-    @Override
-    public Optional<String> getVentetHendelse() {
-        return Optional.ofNullable(getPropertyValue(ProsessTaskEntitet.HENDELSE_PROPERTY));
     }
 
     @Override
@@ -159,7 +189,7 @@ public class ProsessTaskData implements ProsessTaskInfo {
     }
 
     @Override
-    public int getPriority() {
+    public int getPrioritet() {
         return prioritet;
     }
 
@@ -207,6 +237,7 @@ public class ProsessTaskData implements ProsessTaskInfo {
         this.sisteFeilKode = sisteFeilKode;
     }
 
+    @Override
     public String getSisteKjøringServerProsess() {
         return sisteKjøringServerProsess;
     }
@@ -251,18 +282,8 @@ public class ProsessTaskData implements ProsessTaskInfo {
     /*
      * Hele denne seksjons flyttes til applikasjon så man kan mappe t/f lokale valueobjects
      */
-    @Override
-    public String getAktørId() {
-        return getPropertyValue(CommonTaskProperties.AKTØR_ID);
-    }
-
     public void setAktørId(String id) {
         setProperty(CommonTaskProperties.AKTØR_ID, id);
-    }
-
-    @Override
-    public Long getBehandlingIdAsLong() {
-        return Optional.ofNullable(getPropertyValue(CommonTaskProperties.BEHANDLING_ID)).map(Long::valueOf).orElse(null);
     }
 
     protected void setBehandlingId(String id) {
@@ -275,19 +296,9 @@ public class ProsessTaskData implements ProsessTaskInfo {
         setProperty(CommonTaskProperties.BEHANDLING_ID, behandlingId.toString());
     }
 
-    @Override
-    public UUID getBehandlingUuid() {
-        return Optional.ofNullable(getPropertyValue(CommonTaskProperties.BEHANDLING_UUID)).map(UUID::fromString).orElse(null);
-    }
-
     public void setBehandlingUuid(UUID behandlingUuid) {
         Objects.requireNonNull(behandlingUuid, CommonTaskProperties.BEHANDLING_UUID);
         setProperty(CommonTaskProperties.BEHANDLING_UUID, behandlingUuid.toString());
-    }
-
-    @Override
-    public String getSaksnummer() {
-        return getPropertyValue(CommonTaskProperties.SAKSNUMMER);
     }
 
     public void setSaksnummer(String saksnummer) {

@@ -69,7 +69,7 @@ public class RunTask {
      */
     protected void runTaskAndUpdateStatus(Connection conn, ProsessTaskEntitet pte, PickAndRunTask pickAndRun)
             throws SQLException {
-        var taskType = pte.getTaskType();
+        var taskType = pte.taskType();
         pickAndRun.markerTaskUnderArbeid(pte);
 
         // set up a savepoint to rollback to in case of failure
@@ -88,7 +88,7 @@ public class RunTask {
                 var sluttStatus = pickAndRun.markerTaskFerdig(pte);
 
                 if (LOG.isInfoEnabled()) {
-                    LOG.info("Prosesstask [{}], id={}, status={}", pte.getTaskType().value(), pte.getId(), sluttStatus);
+                    LOG.info("Prosesstask [{}], id={}, status={}", pte.taskType().value(), pte.getId(), sluttStatus);
                 }
                 pickAndRun.planleggNesteKjøring(pte);
             }
@@ -227,7 +227,7 @@ public class RunTask {
 
                 if (LOG.isInfoEnabled()) {
                     LOG.info("Oppretter ny prosesstask [{}], id={}, status={}, cron={}, nå={}, nytt kjøretidspunkt etter={}",
-                            nyPte.getTaskType().value(),
+                            nyPte.taskType().value(),
                             nyPte.getId(),
                             nyPte.getStatus(),
                             cronExpression,

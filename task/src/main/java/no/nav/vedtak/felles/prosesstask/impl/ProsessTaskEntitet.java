@@ -25,8 +25,8 @@ import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import jakarta.validation.constraints.NotNull;
+import no.nav.vedtak.felles.prosesstask.api.CommonTaskProperties;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskData;
-import no.nav.vedtak.felles.prosesstask.api.ProsessTaskDataBuilder;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskInfo;
 import no.nav.vedtak.felles.prosesstask.api.ProsessTaskStatus;
 import no.nav.vedtak.felles.prosesstask.api.TaskType;
@@ -36,31 +36,21 @@ import no.nav.vedtak.felles.prosesstask.api.TaskType;
  */
 @Entity(name = "ProsessTaskEntitet")
 @Table(name = "PROSESS_TASK")
-public class ProsessTaskEntitet {
+public class ProsessTaskEntitet implements ProsessTaskInfo {
 
     /*
      * Reservert for tasks med status VENTER_SVAR
      */
-    public static final String HENDELSE_PROPERTY = "hendelse";
-
-    @Column(name = "feilede_forsoek")
-    private Integer feiledeForsøk = 0;
-
-    @NotNull
-    @Column(name = "task_gruppe")
-    private String gruppe;
+    public static final String HENDELSE_PROPERTY = CommonTaskProperties.HENDELSE;
 
     @Id
     @SequenceGenerator(name = "seq_prosess_task", sequenceName = "SEQ_PROSESS_TASK")
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "seq_prosess_task")
     private Long id;
 
-    @Column(name = "neste_kjoering_etter")
-    private LocalDateTime nesteKjøringEtter;
-
-    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
-    @Column(name = "task_payload")
-    private String payload;
+    @NotNull
+    @Column(name = "task_type", nullable = false)
+    private String taskType;
 
     @NotNull
     @Column(name = "prioritet", nullable = false)
@@ -70,31 +60,44 @@ public class ProsessTaskEntitet {
     @Column(name = "task_parametere")
     private Properties props = new Properties();
 
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
+    @Column(name = "task_payload")
+    private String payload;
+
+    @NotNull
+    @Column(name = "task_gruppe")
+    private String gruppe;
+
     @NotNull
     @Column(name = "task_sekvens", nullable = false)
     private String sekvens;
-
-    @Column(name = "siste_kjoering_feil_kode")
-    private String sisteFeilKode;
-
-    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
-    @Column(name = "siste_kjoering_feil_tekst")
-    private String sisteFeilTekst;
-
-    @Column(name = "siste_kjoering_ts")
-    private LocalDateTime sisteKjøring;
-
-    @Column(name = "siste_kjoering_server")
-    private String sisteKjøringServerProsess;
 
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private ProsessTaskStatus status = ProsessTaskStatus.KLAR;
 
-    @NotNull
-    @Column(name = "task_type", nullable = false)
-    private String taskType;
+    @Column(name = "neste_kjoering_etter")
+    private LocalDateTime nesteKjøringEtter;
+
+    @Column(name = "feilede_forsoek")
+    private Integer feiledeForsøk = 0;
+
+    @JdbcTypeCode(SqlTypes.LONGVARCHAR)
+    @Column(name = "siste_kjoering_feil_tekst")
+    private String sisteFeilTekst;
+
+    @Column(name = "siste_kjoering_feil_kode")
+    private String sisteFeilKode;
+
+    @Column(name = "siste_kjoering_server")
+    private String sisteKjøringServerProsess;
+
+    @Column(name = "siste_kjoering_ts")
+    private LocalDateTime sisteKjøring;
+
+    @Column(name = "opprettet_tid", insertable = false, updatable = false) // Er not null med default overalt. Vurder NotNull-annotering
+    private LocalDateTime opprettetTid;
 
     @Column(name = "opprettet_av", nullable = false) // Noen er nullable (gcp) men default overalt. Vurder NotNull-annotering. Pass på overskriving ved oppdatering
     private String opprettetAv = "SYSTEM";
@@ -102,9 +105,6 @@ public class ProsessTaskEntitet {
     @Version
     @Column(name = "versjon", nullable = false)
     private Long versjon;
-
-    @Column(name = "opprettet_tid", insertable = false, updatable = false) // Er not null med default overalt. Vurder NotNull-annotering
-    private LocalDateTime opprettetTid;
 
     protected ProsessTaskEntitet() {
         // for hibernate
@@ -114,7 +114,8 @@ public class ProsessTaskEntitet {
         this.taskType = taskType;
     }
 
-    public int getFeiledeForsøk() {
+    @Override
+    public int getAntallFeiledeForsøk() {
         return feiledeForsøk == null ? 0 : feiledeForsøk;
     }
 
@@ -149,10 +150,12 @@ public class ProsessTaskEntitet {
         this.sisteKjøringServerProsess = sisteKjøringServerProsess;
     }
 
-    public String getPayload() {
+    @Override
+    public String getPayloadAsString() {
         return payload;
     }
 
+    @Override
     public int getPrioritet() {
         return prioritet;
     }
@@ -185,18 +188,22 @@ public class ProsessTaskEntitet {
         return sisteFeilKode;
     }
 
-    public String getSisteFeilTekst() {
+    @Override
+    public String getSisteFeil() {
         return sisteFeilTekst;
     }
 
-    public LocalDateTime getSisteKjøring() {
+    @Override
+    public LocalDateTime getSistKjørt() {
         return sisteKjøring;
     }
 
+    @Override
     public String getSisteKjøringServerProsess() {
         return sisteKjøringServerProsess;
     }
 
+    @Override
     public ProsessTaskStatus getStatus() {
         return status;
     }
@@ -205,14 +212,12 @@ public class ProsessTaskEntitet {
         this.status = status;
     }
 
-    public String getTaskName() {
-        return taskType;
-    }
-
-    public TaskType getTaskType() {
+    @Override
+    public TaskType taskType() {
         return new TaskType(taskType);
     }
 
+    @Override
     public LocalDateTime getOpprettetTid() {
         return opprettetTid;
     }
@@ -225,32 +230,15 @@ public class ProsessTaskEntitet {
     public String toString() {
         return getClass().getSimpleName()
             + "<id=" + getId()
-            + ", taskType=" + getTaskType().value()
+            + ", taskType=" + taskType().value()
             + ", props=" + getProperties()
             + ", status=" + getStatus()
-            + ", sisteKjoeringTid=" + getSisteKjøring()
+            + ", sisteKjoeringTid=" + getSistKjørt()
             + ">";
     }
 
     public ProsessTaskData tilProsessTask() {
-        var task = ProsessTaskDataBuilder.forTaskType(getTaskType())
-                .medNesteKjøringEtter(getNesteKjøringEtter())
-                .medGruppe(getGruppe())
-                .medSekvens(getSekvens())
-                .medPrioritet(getPrioritet())
-                .medPayload(getPayload())
-                .medProperties(getProperties())
-                .build();
-        task.setSistKjørt(getSisteKjøring());
-        task.setSisteFeil(getSisteFeilTekst());
-        task.setSisteFeilKode(getSisteFeilKode());
-        task.setAntallFeiledeForsøk(getFeiledeForsøk());
-        task.setStatus(getStatus());
-        task.setSisteKjøringServerProsess(getSisteKjøringServerProsess());
-        task.setOpprettetTid(getOpprettetTid());
-        task.setId(getId());
-
-        return task;
+        return ProsessTaskData.fraLagret(this);
     }
 
     ProsessTaskEntitet kopierFraNy(ProsessTaskInfo prosessTask) {
@@ -263,7 +251,7 @@ public class ProsessTaskEntitet {
         }
         this.taskType = prosessTask.taskType().value();
         this.nesteKjøringEtter = prosessTask.getNesteKjøringEtter();
-        this.prioritet = prosessTask.getPriority();
+        this.prioritet = prosessTask.getPrioritet();
 
         this.props = new Properties();
         this.props.putAll(prosessTask.getProperties());
@@ -276,7 +264,7 @@ public class ProsessTaskEntitet {
     }
 
     ProsessTaskEntitet kopierTilNyMedSenereKjøring(LocalDateTime nesteKjøringEtter) {
-        var ny = new ProsessTaskEntitet(getTaskType().value());
+        var ny = new ProsessTaskEntitet(taskType().value());
         ny.nesteKjøringEtter = nesteKjøringEtter;
         ny.prioritet = getPrioritet();
 
@@ -285,7 +273,7 @@ public class ProsessTaskEntitet {
         ny.status = getStatus();
         ny.gruppe = UUID.randomUUID().toString();
         ny.sekvens = sekvens;
-        ny.payload = getPayload();
+        ny.payload = getPayloadAsString();
         ny.opprettetTid = LocalDateTime.now();
         return ny;
     }
@@ -305,8 +293,8 @@ public class ProsessTaskEntitet {
         this.status = ProsessTaskStatus.KLAR;
         this.nesteKjøringEtter = LocalDateTime.now();
         setSisteFeil(null);
-        if (getFeiledeForsøk() > 0) {
-            this.feiledeForsøk = getFeiledeForsøk() - 1;
+        if (getAntallFeiledeForsøk() > 0) {
+            this.feiledeForsøk = getAntallFeiledeForsøk() - 1;
         }
     }
 
@@ -345,7 +333,7 @@ public class ProsessTaskEntitet {
         oppdaterteProps.remove(HENDELSE_PROPERTY);
         this.props = oppdaterteProps;
         this.status = ProsessTaskStatus.FEILET;
-        this.feiledeForsøk = getFeiledeForsøk() + 1;
+        this.feiledeForsøk = getAntallFeiledeForsøk() + 1;
         setSisteFeil(feilmelding);
     }
 

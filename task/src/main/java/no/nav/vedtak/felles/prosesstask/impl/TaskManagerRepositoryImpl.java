@@ -263,7 +263,7 @@ public class TaskManagerRepositoryImpl {
     void logTaskPollet(ProsessTaskEntitet pte) {
         if (LOG.isInfoEnabled()) {
             LOG.info("Pollet task for kjøring: id={}, type={}, gruppe={}, sekvens={}, status={}, tidligereFeiledeForsøk={}, angitt nesteKjøringEtter={}",
-                    pte.getId(), pte.getTaskType().value(), pte.getGruppe(), pte.getSekvens(), pte.getStatus(), pte.getFeiledeForsøk(),
+                    pte.getId(), pte.taskType().value(), pte.getGruppe(), pte.getSekvens(), pte.getStatus(), pte.getAntallFeiledeForsøk(),
                     pte.getNesteKjøringEtter());
         }
     }
